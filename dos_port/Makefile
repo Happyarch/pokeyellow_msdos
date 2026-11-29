@@ -1711,6 +1711,27 @@ NASMFLAGS += -D DEBUG_AUTOKEY -D AUTOKEY_APRESS -D DEBUG_SEED_PARTY
 AUTOKEY_DUMP_FRAME ?= 999999
 NASMFLAGS += -D AUTOKEY_DUMP_FRAME=$(AUTOKEY_DUMP_FRAME)
 endif
+# Fainted-lead golden (battle_fainted_lead): the debug party has a healthy lead,
+# so the gate zeroes slot 0's HP word and enters a real wild battle through the
+# production dispatcher (_InitBattleCommon -> StartBattle). StartBattle picks the
+# lead with HasMonFainted, sends it out and parks in DisplayBattleMenu; the dump
+# is that parked menu, taken by AutoKeyDrive's AUTOKEY_DUMP_FRAME handler.
+# DEBUG_BATTLE_GOLDEN is defined because AutoKeyDrive's block under it emits the
+# single A that dismisses the intro prompt (one press, not a train — a second A
+# selects FIGHT), exactly as battle_menu relies on.
+#   make image DEBUG_BATTLE_FAINTED_LEAD=1
+# AUTOKEY_DUMP_FRAME IS OVERRIDABLE and its default is an ESTIMATE: the real
+# intro path arrives later than battle_menu's manually staged one, so the parked
+# menu's frame must be measured (it is a STABLE state, so any frame inside the
+# park compares the same). Pass the measured value on the command line, and put
+# it in the scenario's manifest build_flags once known.
+ifdef DEBUG_BATTLE_FAINTED_LEAD
+NEED_DEBUG_DUMP := 1
+NASMFLAGS += -D DEBUG_BATTLE_FAINTED_LEAD -D DEBUG_BATTLE_GOLDEN -D DEBUG_BATTLE -D SKIP_TITLE
+NASMFLAGS += -D DEBUG_AUTOKEY -D DEBUG_SEED_PARTY
+AUTOKEY_DUMP_FRAME ?= 700
+NASMFLAGS += -D AUTOKEY_DUMP_FRAME=$(AUTOKEY_DUMP_FRAME)
+endif
 # Player-faint / black-out gate (battle_blackout): the other half of the faint
 # coverage battle_faint opened. battle_faint kills the ENEMY; this one kills the
 # PLAYER, so RemoveFaintedPlayerMon and HandlePlayerBlackOut finally execute.

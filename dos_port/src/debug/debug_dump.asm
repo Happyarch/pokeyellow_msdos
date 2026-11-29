@@ -263,6 +263,9 @@ extern InitBattleVariables         ; hoisted out of InitBattleCanvas (battle tra
 extern InitBattle                ; init_battle.asm — the pret wild/trainer dispatcher.
                                  ; The trainer oracles call it directly to stand in for
                                  ; OverworldLoop's wCurOpponent poll (Stage 1b).
+extern InitWildBattle            ; init_battle.asm — the entry a GRASS ENCOUNTER takes:
+                                 ; TryDoWildEncounter -> InitWildBattle, which never goes
+                                 ; through InitBattle and so never sets wCurOpponent.
 extern DrawBattleIntroBox
 extern PrintBeginningBattleText          ; engine/battle/common_text.asm — pret's one intro dispatcher
 extern SlidePlayerAndEnemySilhouettesOnScreen  ; core.asm — pret slide entry (LoadPlayerBackPic + slide)
@@ -3056,6 +3059,76 @@ RunBattleTest:
     call DelayFrame
     call DumpBackbuffer
     jmp .trainerResultFail
+%elifdef DEBUG_BATTLE_FAINTED_LEAD
+    ; ------------------------------------------------------------------
+    ; battle_fainted_lead — the golden for HasMonFainted's
+    ; wFirstMonsNotOutYet arm (core.asm). The arm used to return through the
+    ; shared .ret epilogue without `xor a`, handing its caller the ZF=0 left by
+    ; the wFirstMonsNotOutYet compare. StartBattle sets that flag to 1 (:5688)
+    ; and then walks the party with HasMonFainted to pick the lead
+    ; (:5766-5773), so the port sent out a 0-HP lead. pret core.asm:1519-1527
+    ; branches to `.done`, which falls into `xor a`.
+    ;
+    ; WHAT DRIVES THE ENTRY: the debug party has a healthy lead, so slot 0's HP
+    ; word is zeroed and the rest left alone; the battle then enters through the
+    ; REAL dispatcher (_InitBattleCommon -> StartBattle) and is left to run. It
+    ; never returns: StartBattle sends out whichever mon it selected and enters
+    ; MainInBattleLoop, which parks in DisplayBattleMenu. The DUMP IS THE PARKED
+    ; MENU, taken by AutoKeyDrive's generic AUTOKEY_DUMP_FRAME handler — the
+    ; same mechanism, and the same reasoning, as battle_menu: a parked menu is a
+    ; STABLE state, so a frame-count dump and the reference's text-driven dump
+    ; land in the same state and the comparison does not depend on message
+    ; pacing. AutoKeyDrive's DEBUG_BATTLE_GOLDEN block supplies the single A
+    ; that dismisses the intro prompt (one press, not a train — see the comment
+    ; there: a second A selects FIGHT).
+    ;
+    ; WHY THE MENU AND NOT THE SELECTION INSTANT: the compared datum is then the
+    ; OUTCOME — wBattleMon (species + HP of the mon actually sent out) plus
+    ; wPartyData — instead of the selector, and it needs no new GBSTATE region
+    ; and no value-gated landmark on either side. A build that sends out the
+    ; corpse shows wBattleMon at 0 HP and fails; this fix shows the healthy mon.
+    ; A two-build contrast that photographed the selector itself was run as the
+    ; one-off diagnosis for this fix and is recorded on the swarm board, not
+    ; kept as code: the golden is the standing gate.
+    ; ------------------------------------------------------------------
+    mov byte [ebp + wPartyCount], 0
+    mov byte [ebp + wPartySpecies], 0xFF
+    mov byte [ebp + wNumBagItems], 0
+    mov byte [ebp + wBagItems], 0xFF
+    call PrepareNewGameDebug        ; the standard debug new-game seed (party + bag)
+    ; --- the fainted lead: slot 0's HP word, big-endian, both bytes ---
+    mov byte [ebp + wPartyMon1HP], 0
+    mov byte [ebp + wPartyMon1HP + 1], 0
+    ; --- stage enemy PARTY slot 0 as alive. StartBattle scans wEnemyMon1HP
+    ; (the enemy party array) for its own first-alive-enemy counter, while a
+    ; wild battle's LoadEnemyMonData fills the LIVE wEnemyMon*, not the party
+    ; array; unseeded, that scan walks uninitialised WRAM. These two addresses
+    ; are NOT in any compared GBSTATE region (only the AISWITCH probe dumps
+    ; them), so this cannot diverge from the reference. ---
+    mov byte [ebp + wEnemyPartyCount], 1
+    mov byte [ebp + wEnemyMon1HP], 0x01
+    mov byte [ebp + wEnemyMon1HP + 1], 0x00
+    ; --- real wild battle, and the REAL ENTRY the reference used: a Route 1
+    ; grass encounter runs TryDoWildEncounter -> InitWildBattle, whose inputs are
+    ; wEnemyMonSpecies2 and wCurEnemyLevel. It does NOT go through InitBattle,
+    ; so wCurOpponent is never set — and wCurOpponent lives INSIDE the compared
+    ; wBattleFlags region (wIsInBattle..wBattleType). Routing through InitBattle
+    ; required setting it, which is exactly the eighth measured mismatch
+    ; (wCurOpponent ROM 00 vs DOS 24). Calling InitWildBattle directly removes
+    ; the need for the write instead of masking its consequence. PIDGEY L13 is
+    ; the convergence spec's enemy, as in battle_faint / battle_menu. ---
+    mov byte [ebp + wEnemyMonSpecies2], 0x24    ; PIDGEY (internal index)
+    mov byte [ebp + wCurEnemyLevel], 13
+    call InitWildBattle
+    ; StartBattle does not return on the path under test — the battle parks in
+    ; the menu and AutoKey dumps at AUTOKEY_DUMP_FRAME. Reaching this code means
+    ; the entry declined to start a battle at all, so fail LOUDLY instead of
+    ; hanging with no diagnosis.
+.faintedLeadNoDump:
+    mov byte [ebp + wTileMap], 0xEE
+    call DelayFrame
+    call DumpBackbuffer
+    jmp .faintedLeadNoDump
 %elifdef DEBUG_BATTLE_GOLDEN
     ; ------------------------------------------------------------------
     ; Fidelity-plan Stage 2 golden gate — the REAL loaders + the battle
@@ -4632,7 +4705,7 @@ anim_show_label:
     call DelayFrame
     call DebugDumpMemory                ; GBSTATE.BIN + DUMP.BIN + exit
 %else
-%error DEBUG_BATTLE_GOLDEN needs DEBUG_BATTLE_INTRO, DEBUG_BATTLE_MENU, DEBUG_MOVEMENU, DEBUG_ITEMBALL, DEBUG_BATTLE_FAINT, DEBUG_BATTLE_ANIM_PHYSICAL, DEBUG_BATTLE_BLACKOUT, DEBUG_BATTLE_PAYDAY, DEBUG_BATTLE_WRAP, DEBUG_BATTLE_BIDE, DEBUG_BATTLE_THRASH, DEBUG_BATTLE_SELFDESTRUCT, DEBUG_BATTLE_EXPALL, DEBUG_BATTLE_NEXTMON, DEBUG_BATTLE_SWITCH, DEBUG_BATTLE_ITEM, DEBUG_BATTLE_ITEM_FAIL, DEBUG_BATTLE_LOWHP, DEBUG_BATTLE_SHORTNICK, DEBUG_ANIM_DEMO or DEBUG_ANIM_SHOW
+%error DEBUG_BATTLE_GOLDEN needs DEBUG_BATTLE_INTRO, DEBUG_BATTLE_MENU, DEBUG_MOVEMENU, DEBUG_ITEMBALL, DEBUG_BATTLE_FAINT, DEBUG_BATTLE_FAINTED_LEAD, DEBUG_BATTLE_ANIM_PHYSICAL, DEBUG_BATTLE_BLACKOUT, DEBUG_BATTLE_PAYDAY, DEBUG_BATTLE_WRAP, DEBUG_BATTLE_BIDE, DEBUG_BATTLE_THRASH, DEBUG_BATTLE_SELFDESTRUCT, DEBUG_BATTLE_EXPALL, DEBUG_BATTLE_NEXTMON, DEBUG_BATTLE_SWITCH, DEBUG_BATTLE_ITEM, DEBUG_BATTLE_ITEM_FAIL, DEBUG_BATTLE_LOWHP, DEBUG_BATTLE_SHORTNICK, DEBUG_ANIM_DEMO or DEBUG_ANIM_SHOW
 %endif
 %endif
 

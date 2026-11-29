@@ -3913,6 +3913,21 @@ LoadEnemyMonData:
     mov bh, al
     call BattleRandom
 .storeDVs:
+%ifdef DEBUG_BATTLE_FAINTED_LEAD
+    ; CONVERGENCE PIN — battle_fainted_lead only. The reference's wild DVs are
+    ; FORCED by the harness's seed.enemy (spec pair $98/$76), not rolled, and the
+    ; two emulators do not share an RNG stream (mgba_harness/lib/seed.lua), so an
+    ; honest roll here can never match it. Pin the DV BYTES and let everything
+    ; downstream — CalcStats below, HP = MaxHP, and the unmodified snapshot —
+    ; derive from them through the real code path, which is what the reference's
+    ; own recompute produces. Measured motivation: an unpinned roll gave DVs
+    ; EB/B8 and HP/Atk/Def/Spd/Spc 34/20/18/22/16 against the reference's
+    ; 36/19/17/21/15 — six of the eight mismatches.
+    ; Applies to the trainer arm too, and that is harmless: this flag is only ever
+    ; defined by the one debug gate.
+    mov al, 0x98
+    mov bh, 0x76
+%endif
     mov esi, wEnemyMonDVs
     mov [ebp + esi], al                 ; DV byte 1
     inc esi
@@ -5271,8 +5286,16 @@ AIGetTypeEffectiveness:
 ; wWhichPokemon has fainted; returns ZF=1 if fainted (HP == 0).
 ; Restored 2026-08-29 (battle_core_realign B.4): pret also prints NoWillText
 ; when wFirstMonsNotOutYet==0 before returning, which gives the forced-switch
-; loop its "There's no will to fight!" feedback. ZF contract is exact and was
-; the only part previously restored.
+; loop its "There's no will to fight!" feedback.
+;
+; THE ZF CONTRACT HOLDS ON EVERY PATH — and it did not. The "first mons not
+; out yet" arm returned through the shared .ret epilogue WITHOUT the `xor a`,
+; so it handed its caller the ZF=0 left by the wFirstMonsNotOutYet compare and
+; reported a 0-HP mon as NOT fainted whenever that flag was set. StartBattle
+; sets the flag to 1 (:5688) and then walks the party with this routine to pick
+; the lead (:5766-5773), so a fainted slot 0 was selected and sent out. pret
+; core.asm:1520-1527 branches to `.done`, which falls into `xor a`; the port
+; branches to a shared `.done` that does the same. Fixed 2026-11-28.
 ; ===========================================================================
 HasMonFainted:
     mov esi, wPartyMon1HP
@@ -5283,9 +5306,10 @@ HasMonFainted:
     or  al, [ebp + esi + 1]             ; ZF=1 → fainted
     jnz .ret                            ; ret nz — not fainted
     cmp byte [ebp + wFirstMonsNotOutYet], 0
-    jnz .ret                            ; ret nz — first mons still out, silent bounce
+    jnz .done                           ; jr nz — first mons still out: silent, ZF=1
     mov esi, NoWillText
     call PrintBattleText
+.done:
     xor al, al                          ; pret: xor a (ZF=1)
 .ret:
     ret

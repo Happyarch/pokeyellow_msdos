@@ -1208,6 +1208,24 @@ SCENARIOS = {
             ],
         }),
     },
+    "battle_fainted_lead": {
+        # The OUTCOME of StartBattle's lead selection, photographed at the
+        # PARKED BATTLE MENU. Slot 0 is at 0 HP, so a correct StartBattle skips
+        # it and sends out the first healthy mon: wBattleMon then carries that
+        # mon's species and HP, and wPartyData carries both slots. A build that
+        # selects the corpse shows wBattleMon at 0 HP and fails.
+        #
+        # WHY THE MENU AND NOT THE SELECTION. The selector (wPlayerMonNumber)
+        # is in no standard GBSTATE region, and dumping at the store made the
+        # first version of this witness non-discriminating: wPartyData is
+        # identical either way because slot 0 is zeroed in both runs, so the two
+        # dumps would have differed only in the header. The menu is also a
+        # STABLE parked state on both sides, so the port's frame-count dump and
+        # the reference's text-driven one land in the same state.
+        "class": "datastruct",
+        "flags": "DEBUG_BATTLE_FAINTED_LEAD=1 AUTOKEY_DUMP_FRAME=700",
+        "wram_masks": dict(_BATTLE_WRAM_MASKS),
+    },
     "battle_anim_physical": {
         # The real FIGHT -> STRENGTH turn stops at DrawFrameBlock's first
         # published OAM frame.  It is after the move-list picture/animation

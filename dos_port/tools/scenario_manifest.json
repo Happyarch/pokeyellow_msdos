@@ -3334,6 +3334,37 @@
                 "masks": "golden_diff.SCENARIOS"
             },
             "verification": "the START menu opened through the REAL overworld joypad path on REDS_HOUSE_2F (0x26), whose MapTextTablePointers entry is NULL. start_menu cannot witness this: it calls DisplayStartMenu directly on non-null Pallet Town, so it passes with or without the dispatch. Here both sides reach the bedroom (the port by DEBUG_SPAWN, the golden by a real new game), press START, and DisplayTextID runs its hTextID==0 dispatch on a null-text-table map. c.f. cf5ec020d, which moved the port-only null-table bail BELOW that dispatch (pret's order, since pret has no bail at all): before it, START fell through to 'after displaying text' and the menu never opened, so the compared START-menu box was blank and the scenario fails."
+        },
+        {
+            "name": "battle_fainted_lead",
+            "id": 111,
+            "tier": "full",
+            "scenario_class": "datastruct",
+            "build_flags": "DEBUG_BATTLE_FAINTED_LEAD=1 AUTOKEY_DUMP_FRAME=700",
+            "port_entry_gate": "DEBUG_BATTLE_FAINTED_LEAD",
+            "navigation_script": "tools/mgba_harness/scenarios/battle_fainted_lead.lua",
+            "dump": {
+                "type": "GBSTATE",
+                "schema_version": 2,
+                "artifact": "GBSTATE.BIN",
+                "timeout_seconds": 150,
+                "terminal_marker": "complete"
+            },
+            "must_hit": [
+                "RunBattleTest",
+                "StartBattle",
+                "HasMonFainted",
+                "SendOutMon",
+                "LoadBattleMonFromParty"
+            ],
+            "comparison": {
+                "regions": [
+                    "wram"
+                ],
+                "projection": "golden_diff.SCENARIOS",
+                "masks": "golden_diff.SCENARIOS"
+            },
+            "verification": "StartBattle's lead selection must skip a 0-HP slot 0 and send out the first healthy mon. HasMonFainted's wFirstMonsNotOutYet arm returned through the shared .ret epilogue without `xor a`, so it handed its caller the ZF=0 left by the wFirstMonsNotOutYet compare: every party walk that ran with that flag set (StartBattle sets it at :5688 before the lead walk at :5766) read a fainted mon as alive and sent out the corpse. Compared datum is the OUTCOME at the parked battle menu - wBattleMon (species + HP of the mon actually sent out) and wPartyData - not the selector, so no value-gated landmark and no extra GBSTATE region are needed on either side. The fix is one branch target: pret core.asm:1519-1527 branches to `.done`, which falls into `xor a`. Entry is the reference's: TryDoWildEncounter -> InitWildBattle, NOT InitBattle, because InitBattle requires wCurOpponent and wCurOpponent is inside the compared wBattleFlags region (measured: routing through it was the eighth mismatch). Enemy DVs are pinned to the harness's spec pair 98/76 inside LoadEnemyMonData under this gate only, so CalcStats/HP/snapshot derive from them through the real path instead of from an unshared RNG stream (measured: an unpinned roll gave EB/B8 and 34/20/18/22/16 vs the reference's 36/19/17/21/15). Diagnosed with a two-build contrast at the selection store (pre 00/00 + selected HP 0000, post 01/01 + 00d2, only those bytes differing); the golden is the standing gate that replaces it."
         }
     ],
     "disabled_scenarios": []
