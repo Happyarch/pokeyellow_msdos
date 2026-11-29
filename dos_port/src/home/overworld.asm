@@ -1177,6 +1177,10 @@ EnterMap:
 %ifdef DEBUG_BATTLE
     call RunBattleTest                     ; seed party+enemy, enter battle, render one frame, dump FRAME.BIN, exits
 %endif
+%ifdef DEBUG_NPC_WALK_PROBE
+    extern NpcWalkProbeRun                  ; src/debug/npc_walk_probe.asm
+    call NpcWalkProbeRun                    ; pose NPC + player, drive TryWalking with controlled directions, dump NPCLOG.BIN, exits
+%endif
 %ifdef DEBUG_TEXT
     call RunTextTest                       ; text-engine oracle: run one probe stream, dump FRAME.BIN, exits
 %endif

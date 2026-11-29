@@ -54,6 +54,16 @@ global AdvanceScriptedNPCAnimFrameCounter
 global GetSpriteScreenYPointer
 global GetSpriteScreenXPointer
 global GetSpriteScreenXYPointerCommon
+%ifdef DEBUG_NPC_WALK_PROBE
+; Test-only export for src/debug/npc_walk_probe.asm, which poses one sprite slot
+; and asserts the GRASSPRIORITY byte this routine writes. It is NOT a production
+; entry: pret keeps CheckSpriteAvailability internal to the sprite-update chain,
+; so the label stays here, its body is untouched, and the export exists only in
+; the probe's build. The alternative — driving the public UpdateNPCSprite — would
+; run the whole state machine including the RANDOM direction choice, which is
+; exactly what the fixture must not depend on (board #33).
+global CheckSpriteAvailability
+%endif
 
 extern IsTilePassable                   ; home/copy2.asm — CL=tile, CF=1 blocked
 extern Random_
@@ -542,9 +552,38 @@ CanWalkOntoTile:
     cmp eax, 13
     jg .impassable                      ; destination right of the visible zone
 
-    ; Y displacement bounds — prevents unlimited north/west roaming from start position.
-    ; YDISPLACEMENT starts at 8 (set in InitializeSpriteStatus).
-    ; Moving north (DH=0xFF): must have YDISPLACEMENT > 0.
+    ; The Y/X displacement bookkeeping — pret's boundary between a refused step
+    ; and a taken one — is DOWN BELOW, after the sprite-collision test. See the
+    ; comment there for why it may not run before it.
+
+.detectCollision:
+    ; Run collision detection to populate COLLISIONDATA for direction check.
+    ; Must save/restore wUpdateSpritesEnabled (pret pattern).
+    movzx eax, byte [ebp + wUpdateSpritesEnabled]
+    push eax
+    mov byte [ebp + wUpdateSpritesEnabled], 0xFF
+    call DetectCollisionBetweenSprites  ; preserves EBX, ECX, EDX, ESI, EDI
+    pop eax
+    mov [ebp + wUpdateSpritesEnabled], al
+    ; BL = direction bit (preserved through DetectCollisionBetweenSprites)
+    mov al, [ebp + esi + wSpriteStateData1 + SPRITESTATEDATA1_COLLISIONDATA]
+    test al, bl
+    jnz .impassable
+
+    ; --- Y/X displacement bookkeeping: PRET COMMITS THIS ONLY AT .passable ---
+    ; pret order (engine/overworld/movement.asm CanWalkOntoTile): tile test ->
+    ; STAY sentinel -> screen-edge tests -> DetectCollisionBetweenSprites ->
+    ; Y/X displacement bounds -> `ld [hld],a / ld [hl],d` on the SUCCESS path.
+    ; The port used to run these bound checks — and STORE their results — BEFORE
+    ; DetectCollisionBetweenSprites, so a step that sprite collision then refused
+    ; had already moved the stored YDISPLACEMENT/XDISPLACEMENT. A wandering NPC
+    ; boxed in by the player therefore drifted its own roam window westward /
+    ; northward on every blocked attempt, shrinking (or growing, south/east,
+    ; where Yellow removed the bound) the reach it was supposed to keep. Nothing
+    ; between the two positions depends on the order except that side effect:
+    ; every failure here and at the collision test lands on .impassable.
+    ; YDISPLACEMENT starts at 8 (InitializeSpriteStatus).
+    ; Moving north (DH=0xFF): needs YDISPLACEMENT > 0.
     ; Moving south (DH=0x01): always allowed (Yellow bug-fix: no upper bound).
     movzx eax, byte [ebp + esi + wSpriteStateData2 + SPRITESTATEDATA2_YDISPLACEMENT]
     test dh, dh
@@ -562,31 +601,18 @@ CanWalkOntoTile:
 .checkXDisp:
     movzx eax, byte [ebp + esi + wSpriteStateData2 + SPRITESTATEDATA2_XDISPLACEMENT]
     test dl, dl
-    jz .detectCollision
+    jz .passable
     js .moveWest
     ; moving east: always allowed
     add al, 1
     mov [ebp + esi + wSpriteStateData2 + SPRITESTATEDATA2_XDISPLACEMENT], al
-    jmp .detectCollision
+    jmp .passable
 .moveWest:
     sub al, 1
     jc .impassable
     mov [ebp + esi + wSpriteStateData2 + SPRITESTATEDATA2_XDISPLACEMENT], al
 
-.detectCollision:
-    ; Run collision detection to populate COLLISIONDATA for direction check.
-    ; Must save/restore wUpdateSpritesEnabled (pret pattern).
-    movzx eax, byte [ebp + wUpdateSpritesEnabled]
-    push eax
-    mov byte [ebp + wUpdateSpritesEnabled], 0xFF
-    call DetectCollisionBetweenSprites  ; preserves EBX, ECX, EDX, ESI, EDI
-    pop eax
-    mov [ebp + wUpdateSpritesEnabled], al
-    ; BL = direction bit (preserved through DetectCollisionBetweenSprites)
-    mov al, [ebp + esi + wSpriteStateData1 + SPRITESTATEDATA1_COLLISIONDATA]
-    test al, bl
-    jnz .impassable
-
+.passable:
 %ifdef DEBUG_NPC_WALK
     mov al, 1                           ; passable → log a commit record
     call npc_dbg_record
@@ -888,7 +914,45 @@ CheckSpriteAvailability:
     mov byte [ebp + esi + wSpriteStateData2 + SPRITESTATEDATA2_GRASSPRIORITY], 0
     jmp .done
 .spriteVisible:
-    mov cl, al                           ; CL = TR tile (grass comparison below)
+    ; --- grass comparand: the 2x2 block's TOP-RIGHT tile ---
+    ; pret: GetTileSpriteStandsOn returns the LOWER-LEFT tile of the 2x2 block,
+    ; then `[hli]` BL / `[hld]` BR / `add hl,-SCREEN_WIDTH` / `[hli]` TL / `[hl]`
+    ; TR, and .spriteVisible's `ld c,a` makes C the TOP-RIGHT tile — the byte
+    ; `ld a,[wGrassTile] / cp c` tests. This line used to be `mov cl, al`, but AL
+    ; is never a tile id on this path: GetTileSpriteStandsOn_WindowCheck returns
+    ; CF only, leaving EAX = the 16x16 box's top pixel row (or, on its
+    ; g_window_count == 0 early exit, whatever the inner-bounds check above last
+    ; left there — wXCoord). So GRASSPRIORITY was set only when a canvas pixel
+    ; coordinate happened to equal the tileset's grass tile id.
+    ; Same MAPY/MAPX arithmetic GetTileSpriteStandsOn uses (row/col of the
+    ; block's bottom row / left column), plus the range guard a SCRIPTED sprite
+    ; needs: `movement byte 1 < WALK` skips BOTH visibility bound tests above,
+    ; so its delta can point outside wTileMap and out-of-range WRAM must never
+    ; be compared against wGrassTile. Out of range reuses the margin-band exit,
+    ; which is the existing "no tile id available" contract (priority 0).
+    movsx eax, byte [ebp + esi + wSpriteStateData2 + SPRITESTATEDATA2_MAPY]
+    movsx edx, byte [ebp + wYCoord]
+    sub eax, edx
+    add eax, eax
+    add eax, 9                           ; EAX = BOTTOM row of the 2x2 block
+    cmp eax, 1
+    jl .spriteVisibleEdge                ; top row would be above wTileMap
+    cmp eax, 24
+    jg .spriteVisibleEdge                ; block below the last wTileMap row
+    mov edx, eax                         ; EDX = bottom row
+    movsx eax, byte [ebp + esi + wSpriteStateData2 + SPRITESTATEDATA2_MAPX]
+    movsx ecx, byte [ebp + wXCoord]
+    sub eax, ecx
+    add eax, eax
+    add eax, 16                          ; EAX = LEFT column of the 2x2 block
+    cmp eax, 0
+    jl .spriteVisibleEdge                ; left of the tilemap
+    cmp eax, SCREEN_WIDTH - 2
+    jg .spriteVisibleEdge                ; right column would leave the row
+    dec edx                              ; EDX = TOP row of the block
+    imul edx, edx, SCREEN_WIDTH
+    add edx, eax
+    mov cl, [ebp + edx + wTileMap + 1]   ; CL = TOP-RIGHT tile of the block
     cmp byte [ebp + wWalkCounter], 0
     jne .done                            ; player mid-walk: don't update image/grass yet
     call UpdateSpriteImage               ; set IMAGEINDEX = animFrame + facing + tileGroup

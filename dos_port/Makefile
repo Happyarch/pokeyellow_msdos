@@ -1148,6 +1148,12 @@ $(eval $(call dump_gate,DEBUG_DIALOG))
 # state) to NPCLOG.BIN while a scripted player walk runs in Pallet Town.
 # Used to verify the walking-NPC wall-clipping bug. make DEBUG_NPC_WALK=1
 $(eval $(call dump_gate,DEBUG_NPC_WALK))
+
+# Deterministic NPC movement probe; DEBUG_NPC_WALK provides the log writer.
+ifdef DEBUG_NPC_WALK_PROBE
+NEED_DEBUG_DUMP := 1
+NASMFLAGS += -D DEBUG_NPC_WALK_PROBE -D DEBUG_NPC_WALK -D SKIP_TITLE
+endif
 # Audio-engine gate: start BGM through the real gateway at boot, tick the
 # engine, dump audio RAM + virtual APU to DUMP.BIN, exit. With the /LOOP exe
 # flag (dos_port/run DEBUG_AUDIO=1 /LOOP) it instead plays the song forever.
@@ -3501,6 +3507,9 @@ NASMFLAGS += -D DEBUG_SURFING_PIKACHU -D DEBUG_SURFING_PIKACHU_LIVE -D SKIP_TITL
 endif
 ifdef NEED_DEBUG_DUMP
 GAME_SRCS += src/debug/debug_dump.asm
+ifdef DEBUG_NPC_WALK_PROBE
+GAME_SRCS += src/debug/npc_walk_probe.asm
+endif
 endif
 
 # Compositor profiler (docs/plans/compositor_perf.md Stage 0): latch PIT
