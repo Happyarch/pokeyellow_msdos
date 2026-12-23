@@ -413,6 +413,9 @@ ViridianCityPostInitialCatchTraining:
 ViridianCityOldManMovementData1:
     db NPC_MOVEMENT_RIGHT
 ViridianCityOldManMovementData2:
+    ; DEVIATION{class=projection; pret=scripts/ViridianCity.asm:ViridianCityOldManMovementData2; behavior=the old man walks 2 extra steps down (8 total instead of 6) before HideObject; evidence=player can stand at y=10 where DOS 320x200 shows y up to 16 so pret 6 steps to y=15 vanish on screen while 8 steps reach y=17 off-screen south; lifetime=permanent while the viewport is the 320x200 projection}
+    db NPC_MOVEMENT_DOWN
+    db NPC_MOVEMENT_DOWN
     db NPC_MOVEMENT_DOWN
     db NPC_MOVEMENT_DOWN
     db NPC_MOVEMENT_DOWN

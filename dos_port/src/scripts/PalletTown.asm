@@ -151,7 +151,8 @@ PalletTownOakHeyWaitScript:
     mov byte [ebp + hTextID], TEXT_PALLETTOWN_OAK
     call DisplayTextID
     mov byte [ebp + wJoyIgnore], PAD_BUTTONS | PAD_CTRL_PAD
-    mov byte [ebp + wSprite01StateData2MapY], 8
+    ; DEVIATION{class=projection; pret=scripts/PalletTown.asm:PalletTownOakHeyWaitScript; behavior=Oak spawns at MAPY 11 (y=7) instead of pret MAPY 8 (y=4); evidence=player triggers at y=0 and DOS 320x200 viewport shows y in [-6..6] so MAPY 8 pops in mid-screen while MAPY 11 is off-screen south on the walkable road and FindPathToPlayer adds the 3 extra UP steps automatically; lifetime=permanent while the viewport is the 320x200 projection}
+    mov byte [ebp + wSprite01StateData2MapY], 11
     mov byte [ebp + wSprite01StateData2MapX], 14
     mov byte [ebp + wToggleableObjectIndex], TOGGLE_PALLET_TOWN_OAK
     call ShowObject

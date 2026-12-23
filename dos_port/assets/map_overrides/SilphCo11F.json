@@ -1,0 +1,28 @@
+{
+ "schema": 2,
+ "map": "SilphCo11F",
+ "extent_blocks": {
+  "north": 0,
+  "west": 0,
+  "south": 0,
+  "east": 0
+ },
+ "base_blocks": [],
+ "added_blocks": [],
+ "recipes": [],
+ "objects": {
+  "base:801fd760412cede6:0": {
+   "manual_delta_tile": [
+    4,
+    0
+   ]
+  },
+  "base:fa0ab1359369f337:0": {
+   "manual_delta_tile": [
+    4,
+    0
+   ]
+  }
+ },
+ "warps": {}
+}

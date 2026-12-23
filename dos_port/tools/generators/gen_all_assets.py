@@ -113,12 +113,12 @@ def _pret_dims():
 @functools.lru_cache(maxsize=1)
 def _const_by_pascal():
     import gen_map_headers as gmh
-    return {gmh.const_to_pascal(c): c for c in _pret_dims()}
+    return {gmh.const_to_pascal(c).lower(): c for c in _pret_dims()}
 
 
 def _blk_const_of(pascal: str):
     """Map const for a maps/<Pascal>.blk stem, or None if it has no constant."""
-    return _const_by_pascal().get(pascal)
+    return _const_by_pascal().get(pascal.lower())
 
 
 def apply_map_overrides(pascal: str, data: bytearray) -> int:
@@ -135,11 +135,11 @@ def apply_map_overrides(pascal: str, data: bytearray) -> int:
     # expand=False: sidecar cells are authored against PRET's grid, and this
     # runs before map_expansion widens the rows. Using the expanded stride here
     # would scatter every override cell of an expanded map.
-    dims = {gmh.const_to_pascal(c): (w, h)
+    dims = {gmh.const_to_pascal(c).lower(): (w, h)
             for c, (_i, w, h) in gmh.parse_map_constants(expand=False).items()}
-    if pascal not in dims:
+    if pascal.lower() not in dims:
         sys.exit(f"{ov}: no map_const dimensions found for {pascal}")
-    w, h = dims[pascal]
+    w, h = dims[pascal.lower()]
     raw = json.loads(ov.read_text())
     # Schema-2 map authoring owns base-block edits and extents in the shared
     # map_expansion.compose path below.  Applying it here as legacy cells would

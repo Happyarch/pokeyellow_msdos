@@ -200,8 +200,14 @@ PewterCitySuperNerd1ShowsPlayerMuseumScript:
 
 %assign event_byte -1
 %assign event_byte_a -1
+; DEVIATION{class=projection; pret=scripts/PewterCity.asm:MovementData_PewterMuseumGuyExit; behavior=the museum guide walks 4 down then 2 left around the building and 3 down to (11,15) instead of 4 down to (13,12); evidence=player stands at (14,8) where DOS 320x200 shows y up to 14 and the building blocks (12..17,14..17) so routing at x=11 reaches y=15 off-screen south; lifetime=permanent while the viewport is the 320x200 projection}
 MovementData_PewterMuseumGuyExit:
     db NPC_MOVEMENT_DOWN
+    db NPC_MOVEMENT_DOWN
+    db NPC_MOVEMENT_DOWN
+    db NPC_MOVEMENT_DOWN
+    db NPC_MOVEMENT_LEFT
+    db NPC_MOVEMENT_LEFT
     db NPC_MOVEMENT_DOWN
     db NPC_MOVEMENT_DOWN
     db NPC_MOVEMENT_DOWN
@@ -279,12 +285,19 @@ PewterCityYoungsterShowsPlayerGymScript:
 
 %assign event_byte -1
 %assign event_byte_a -1
+; DEVIATION{class=projection; pret=scripts/PewterCity.asm:MovementData_PewterGymGuyExit; behavior=the gym guide walks 1 down, 2 left, and 8 up along the open x=10 path to (10,11) instead of 5 right to (17,18); evidence=player stands at (11,18) where DOS 320x200 shows x up to 20 and a fence blocks x=18 so routing north along x=10 reaches y=11 off-screen north without crossing the fence; lifetime=permanent while the viewport is the 320x200 projection}
 MovementData_PewterGymGuyExit:
-    db NPC_MOVEMENT_RIGHT
-    db NPC_MOVEMENT_RIGHT
-    db NPC_MOVEMENT_RIGHT
-    db NPC_MOVEMENT_RIGHT
-    db NPC_MOVEMENT_RIGHT
+    db NPC_MOVEMENT_DOWN
+    db NPC_MOVEMENT_LEFT
+    db NPC_MOVEMENT_LEFT
+    db NPC_MOVEMENT_UP
+    db NPC_MOVEMENT_UP
+    db NPC_MOVEMENT_UP
+    db NPC_MOVEMENT_UP
+    db NPC_MOVEMENT_UP
+    db NPC_MOVEMENT_UP
+    db NPC_MOVEMENT_UP
+    db NPC_MOVEMENT_UP
     db -1
 
 %assign event_byte -1

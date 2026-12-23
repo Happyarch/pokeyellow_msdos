@@ -67,7 +67,9 @@ extern EnableAutoTextBoxDrawing
 extern GBFadeInFromBlack
 extern GBFadeOutToBlack
 extern HideObject
+extern IsMoveSprite2Done
 extern MoveSprite
+extern MoveSprite2
 extern PlayDefaultMusic
 extern PlayMusic
 extern PrintText
@@ -178,6 +180,9 @@ PokemonTower7FScript_60d2a:
     mov [ebp + hJoyHeld], al
     mov al, PAD_SELECT | PAD_START | PAD_CTRL_PAD
     mov [ebp + wJoyIgnore], al
+    ; DEVIATION{class=projection; pret=scripts/PokemonTower7F.asm:PokemonTower7FEncounterJessieJamesScript; behavior=Jessie and James spawn 3 tiles further north at MAPY 9 (y=5) instead of pret MAPY 12 (y=8) and walk 3 extra steps down; evidence=player triggers at y=12 where DOS 320x200 shows y in [6..18] so pret spawn at y=8 pops in mid-screen while y=5 is off-screen north on the walkable floor; lifetime=permanent while the viewport is the 320x200 projection}
+    mov byte [ebp + wSprite01StateData2MapY], 9
+    mov byte [ebp + wSprite02StateData2MapY], 9
     mov al, 65
     call PokemonTower7FScript_ShowObject
     mov al, 66
@@ -198,8 +203,18 @@ PokemonTower7FScript_60d2a:
 PokemonTower7FJessieJamesEncounterLeftMovementData:
 PokemonTower7FMovementData_60d7a:
     db 0x4
+    db 0x4
+    db 0x4
+    db 0x4
+    db 0x4
+    db 0x4
+    db 0x4
+    db 0xFF
 PokemonTower7FJessieJamesEncounterRightMovementData:
 PokemonTower7FMovementData_60d7b:
+    db 0x4
+    db 0x4
+    db 0x4
     db 0x4
     db 0x4
     db 0x4
@@ -208,15 +223,19 @@ PokemonTower7FMovementData_60d7b:
 %assign event_byte -1
 %assign event_byte_a -1
 PokemonTower7FScript1:
-    mov edi, PokemonTower7FJessieJamesEncounterRightMovementData   ; pret: ld de, PokemonTower7FJessieJamesEncounterRightMovementData — MoveSprite takes it in EDI
+    ; DEVIATION{class=timing; pret=scripts/PokemonTower7F.asm:PokemonTower7FScript1; behavior=slots 1 and 2 are armed together by MoveSprite2 and walk simultaneously instead of pret walking slot 1 to completion in Script1/2 and only then slot 2 in Script4/5; evidence=the port shifts their start 3 tiles north for the 320x200 viewport which would make pret sequential pair walk unduly long, and MoveSprite2 arms slot 2 on the second 90-byte half of wNPCMovementDirections while Script3 jumps to Script6 to skip pret second half; lifetime=permanent while the pair is staged for the wider viewport}
+    mov edi, PokemonTower7FJessieJamesEncounterRightMovementData
+    mov edx, PokemonTower7FJessieJamesEncounterLeftMovementData
     CheckEvent EVENT_POKEMONTOWER_7_JESSIE_JAMES_ON_LEFT
     jz .got_side
-    mov edi, PokemonTower7FJessieJamesEncounterLeftMovementData   ; pret: ld de, PokemonTower7FJessieJamesEncounterLeftMovementData — MoveSprite takes it in EDI
+    mov edi, PokemonTower7FJessieJamesEncounterLeftMovementData
+    mov edx, PokemonTower7FJessieJamesEncounterRightMovementData
 .got_side:
 .asm_60d8c:
     mov al, 1
     mov [ebp + hSpriteIndex], al
-    call MoveSprite
+    mov bl, 2
+    call MoveSprite2
     mov al, PAD_BUTTONS | PAD_CTRL_PAD
     mov [ebp + wJoyIgnore], al
     mov al, SCRIPT_POKEMONTOWER7F_SCRIPT2
@@ -228,9 +247,10 @@ PokemonTower7FScript1:
 PokemonTower7FScript2:
     mov al, PAD_BUTTONS | PAD_CTRL_PAD
     mov [ebp + wJoyIgnore], al
-    mov al, [ebp + wStatusFlags5]
-    test al, (1 << (BIT_SCRIPTED_NPC_MOVEMENT))
-    jz .nr_103
+    mov al, 1
+    mov bl, 2
+    call IsMoveSprite2Done
+    jc .nr_103
         ret
 .nr_103:
 PokemonTower7FScript3:
@@ -244,6 +264,7 @@ PokemonTower7FScript3:
 .asm_60dba:
     mov al, 0x2
     mov [ebp + wSprite01StateData1MovementStatus], al
+    jmp PokemonTower7FScript6
 PokemonTower7FScript4:
     mov edi, PokemonTower7FJessieJamesEncounterLeftMovementData   ; pret: ld de, PokemonTower7FJessieJamesEncounterLeftMovementData — MoveSprite takes it in EDI
     CheckEvent EVENT_POKEMONTOWER_7_JESSIE_JAMES_ON_LEFT

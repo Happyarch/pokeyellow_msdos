@@ -351,9 +351,12 @@ Route22MoveRival1:
 
 %assign event_byte -1
 %assign event_byte_a -1
+; DEVIATION{class=projection; pret=scripts/Route22.asm:Route22Rival1ExitMovementData1; behavior=the rival walks 2 extra steps down before HideObject in both exit paths; evidence=player stands at y=4 or y=5 where DOS 320x200 shows y up to 11 so pret exit to y=10 vanishes on screen while y=12 is off-screen south above the y=13 ledge; lifetime=permanent while the viewport is the 320x200 projection}
 Route22Rival1ExitMovementData1:
     db NPC_MOVEMENT_RIGHT
     db NPC_MOVEMENT_RIGHT
+    db NPC_MOVEMENT_DOWN
+    db NPC_MOVEMENT_DOWN
     db NPC_MOVEMENT_DOWN
     db NPC_MOVEMENT_DOWN
     db NPC_MOVEMENT_DOWN
@@ -365,6 +368,8 @@ Route22Rival1ExitMovementData2:
     db NPC_MOVEMENT_RIGHT
     db NPC_MOVEMENT_RIGHT
     db NPC_MOVEMENT_RIGHT
+    db NPC_MOVEMENT_DOWN
+    db NPC_MOVEMENT_DOWN
     db NPC_MOVEMENT_DOWN
     db NPC_MOVEMENT_DOWN
     db NPC_MOVEMENT_DOWN
@@ -535,9 +540,17 @@ Route22MoveRival2:
 
 %assign event_byte -1
 %assign event_byte_a -1
+; DEVIATION{class=projection; pret=scripts/Route22.asm:Route22Rival2ExitMovementData1; behavior=the rival walks 7 extra steps left along the road (to x=18) before HideObject; evidence=player stands at x=29 where DOS 320x200 shows x down to 19 so pret 3-4 left steps to x=25 vanish mid-road while x=18 is off-screen west; lifetime=permanent while the viewport is the 320x200 projection}
 Route22Rival2ExitMovementData1:
     db NPC_MOVEMENT_LEFT
 Route22Rival2ExitMovementData2:
+    db NPC_MOVEMENT_LEFT
+    db NPC_MOVEMENT_LEFT
+    db NPC_MOVEMENT_LEFT
+    db NPC_MOVEMENT_LEFT
+    db NPC_MOVEMENT_LEFT
+    db NPC_MOVEMENT_LEFT
+    db NPC_MOVEMENT_LEFT
     db NPC_MOVEMENT_LEFT
     db NPC_MOVEMENT_LEFT
     db NPC_MOVEMENT_LEFT

@@ -209,6 +209,13 @@ CeruleanCityDefaultScript:
     call GetPointerWithinSpriteStateData2
     mov byte [ebp + esi], 25
 .playerOnRightSideOfBridge:
+    ; DEVIATION{class=projection; pret=scripts/CeruleanCity.asm:CeruleanCityDefaultScript; behavior=the rival spawns 3 tiles further north at MAPY 3 (y=-1) and walks 6 steps down instead of 3; evidence=player triggers at y=6 where DOS 320x200 shows y down to 0 so pret spawn at y=2 pops in mid-bridge while y=-1 is off-screen north on the Nugget Bridge strip; lifetime=permanent while the viewport is the 320x200 projection}
+    mov al, CERULEANCITY_RIVAL
+    mov [ebp + hSpriteIndex], al
+    mov al, SPRITESTATEDATA2_MAPY
+    mov [ebp + hSpriteDataOffset], al
+    call GetPointerWithinSpriteStateData2
+    mov byte [ebp + esi], 3
     mov al, TOGGLE_CERULEAN_RIVAL
     mov [ebp + wToggleableObjectIndex], al
 ; DEVIATION{class=banking; pret=macros/predef.asm:predef; behavior=Predef dispatch replaced by a direct call, and A is left holding whatever the callee left rather than pret's parent ROM bank; evidence=pret Predef saves hLoadedROMBank with push af and restores it with pop af before returning so A holds a BANK NUMBER on return - not the predef id - and the flat DPMI model has no banks for that value to mean anything, plus dataflow shows no direct read of A after this site; lifetime=retired when PredefPointers is ported}
@@ -232,6 +239,9 @@ CeruleanCityCoords2:
     db 6, 21
     db -1
 CeruleanCityMovement1:
+    db NPC_MOVEMENT_DOWN
+    db NPC_MOVEMENT_DOWN
+    db NPC_MOVEMENT_DOWN
     db NPC_MOVEMENT_DOWN
     db NPC_MOVEMENT_DOWN
     db NPC_MOVEMENT_DOWN
@@ -315,8 +325,11 @@ CeruleanCityRivalDefeatedScript:
 
 %assign event_byte -1
 %assign event_byte_a -1
+; DEVIATION{class=projection; pret=scripts/CeruleanCity.asm:CeruleanCityMovement3; behavior=the rival walks 2 extra steps down (to y=13) before HideObject in both exit paths; evidence=player stands at y=6 where DOS 320x200 shows y up to 12 so pret 6 down steps to y=11 vanish on screen while y=13 is off-screen south on the open street; lifetime=permanent while the viewport is the 320x200 projection}
 CeruleanCityMovement3:
     db NPC_MOVEMENT_LEFT
+    db NPC_MOVEMENT_DOWN
+    db NPC_MOVEMENT_DOWN
     db NPC_MOVEMENT_DOWN
     db NPC_MOVEMENT_DOWN
     db NPC_MOVEMENT_DOWN
@@ -326,6 +339,8 @@ CeruleanCityMovement3:
     db -1
 CeruleanCityMovement4:
     db NPC_MOVEMENT_RIGHT
+    db NPC_MOVEMENT_DOWN
+    db NPC_MOVEMENT_DOWN
     db NPC_MOVEMENT_DOWN
     db NPC_MOVEMENT_DOWN
     db NPC_MOVEMENT_DOWN

@@ -80,7 +80,9 @@ extern GBFadeInFromBlack
 extern GBFadeOutToBlack
 extern HideObject
 extern InitBattleEnemyParameters
+extern IsMoveSprite2Done
 extern MoveSprite
+extern MoveSprite2
 extern PlayDefaultMusic
 extern PlayMusic
 extern PrintText
@@ -265,6 +267,9 @@ RocketHideoutB4FScript_455a5:
     mov [ebp + wDoNotWaitForButtonPressAfterDisplayingText], al
     mov al, PAD_BUTTONS | PAD_CTRL_PAD
     mov [ebp + wJoyIgnore], al
+    ; DEVIATION{class=projection; pret=scripts/RocketHideoutB4F.asm:RocketHideoutB4FEncounterJessieJamesScript; behavior=Jessie and James spawn 3 tiles further north at MAPY 11 (y=7) instead of pret MAPY 14 (y=10) and walk 3 extra steps down; evidence=player triggers at y=14 where DOS 320x200 shows y in [8..20] so pret spawn at y=10 pops in mid-screen while y=7 is off-screen north in the walkable corridor; lifetime=permanent while the viewport is the 320x200 projection}
+    mov byte [ebp + wSprite02StateData2MapY], 11
+    mov byte [ebp + wSprite03StateData2MapY], 11
     mov al, 134
     call RocketHideoutB4FScript_ShowObject
     mov al, 135
@@ -278,8 +283,18 @@ RocketHideoutB4FScript_455a5:
 RocketHideoutB4FJessieJamesEncounterRightMovementData:
 RocketHideoutB4FJessieJamesMovementData_45605:
     db 0x4
+    db 0x4
+    db 0x4
+    db 0x4
+    db 0x4
+    db 0x4
+    db 0x4
+    db 0xff
 RocketHideoutB4FJessieJamesEncounterLeftMovementData:
 RocketHideoutB4FJessieJamesMovementData_45606:
+    db 0x4
+    db 0x4
+    db 0x4
     db 0x4
     db 0x4
     db 0x4
@@ -288,15 +303,19 @@ RocketHideoutB4FJessieJamesMovementData_45606:
 %assign event_byte -1
 %assign event_byte_a -1
 RocketHideoutB4FScript4:
-    mov edi, RocketHideoutB4FJessieJamesEncounterRightMovementData   ; pret: ld de, RocketHideoutB4FJessieJamesEncounterRightMovementData — MoveSprite takes it in EDI
+    ; DEVIATION{class=timing; pret=scripts/RocketHideoutB4F.asm:RocketHideoutB4FScript4; behavior=slots 2 and 3 are armed together by MoveSprite2 and walk simultaneously instead of pret walking slot 2 to completion in Script4/5 and only then slot 3 in Script7/8; evidence=the port shifts their start 3 tiles north for the 320x200 viewport which would make pret sequential pair walk unduly long, and MoveSprite2 arms slot 3 on the second 90-byte half of wNPCMovementDirections while Script6 jumps to Script9 to skip pret second half; lifetime=permanent while the pair is staged for the wider viewport}
+    mov edi, RocketHideoutB4FJessieJamesEncounterRightMovementData
+    mov edx, RocketHideoutB4FJessieJamesEncounterLeftMovementData
     CheckEvent EVENT_ROCKET_HIDEOUT_4_JESSIE_JAMES_ON_LEFT
     jz .got_side
-    mov edi, RocketHideoutB4FJessieJamesEncounterLeftMovementData   ; pret: ld de, RocketHideoutB4FJessieJamesEncounterLeftMovementData — MoveSprite takes it in EDI
+    mov edi, RocketHideoutB4FJessieJamesEncounterLeftMovementData
+    mov edx, RocketHideoutB4FJessieJamesEncounterRightMovementData
 .got_side:
 .asm_45617:
     mov al, 2
     mov [ebp + hSpriteIndex], al
-    call MoveSprite
+    mov bl, 3
+    call MoveSprite2
     mov al, PAD_BUTTONS | PAD_CTRL_PAD
     mov [ebp + wJoyIgnore], al
     mov al, SCRIPT_ROCKETHIDEOUTB4F_SCRIPT5
@@ -308,9 +327,10 @@ RocketHideoutB4FScript4:
 RocketHideoutB4FScript5:
     mov al, PAD_BUTTONS | PAD_CTRL_PAD
     mov [ebp + wJoyIgnore], al
-    mov al, [ebp + wStatusFlags5]
-    test al, (1 << (BIT_SCRIPTED_NPC_MOVEMENT))
-    jz .nr_153
+    mov al, 2
+    mov bl, 3
+    call IsMoveSprite2Done
+    jc .nr_153
         ret
 .nr_153:
 RocketHideoutB4FScript6:
@@ -327,6 +347,7 @@ RocketHideoutB4FScript6:
     call Delay3
     mov al, PAD_SELECT | PAD_START | PAD_CTRL_PAD
     mov [ebp + wJoyIgnore], al
+    jmp RocketHideoutB4FScript9
 RocketHideoutB4FScript7:
     mov edi, RocketHideoutB4FJessieJamesEncounterLeftMovementData   ; pret: ld de, RocketHideoutB4FJessieJamesEncounterLeftMovementData — MoveSprite takes it in EDI
     CheckEvent EVENT_ROCKET_HIDEOUT_4_JESSIE_JAMES_ON_LEFT

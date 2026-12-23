@@ -229,22 +229,38 @@ GameCornerRocketBattleScript:
 
 %assign event_byte -1
 %assign event_byte_a -1
+; DEVIATION{class=projection; pret=scripts/GameCorner.asm:GameCornerMovement_Rocket_WalkAroundPlayer; behavior=the Rocket exits east to x=15 then south down the open slot-machine aisle to (15,13) before HideObject instead of stopping 5 steps east at (14,5); evidence=player stands at (8,5), (9,6), or (10,5) where DOS 320x200 shows the entire east wall at x=19 and y up to 12, so routing down the x=15 exit aisle reaches y=13 off-screen south; lifetime=permanent while the viewport is the 320x200 projection}
 GameCornerMovement_Rocket_WalkAroundPlayer:
     db NPC_MOVEMENT_DOWN
     db NPC_MOVEMENT_RIGHT
     db NPC_MOVEMENT_RIGHT
     db NPC_MOVEMENT_RIGHT
-    db NPC_MOVEMENT_UP
+    db NPC_MOVEMENT_RIGHT
+    db NPC_MOVEMENT_DOWN
+    db NPC_MOVEMENT_DOWN
     db NPC_MOVEMENT_RIGHT
     db NPC_MOVEMENT_RIGHT
-    db NPC_MOVEMENT_RIGHT
+    db NPC_MOVEMENT_DOWN
+    db NPC_MOVEMENT_DOWN
+    db NPC_MOVEMENT_DOWN
+    db NPC_MOVEMENT_DOWN
+    db NPC_MOVEMENT_DOWN
     db -1
 GameCornerMovement_Rocket_WalkDirect:
     db NPC_MOVEMENT_RIGHT
     db NPC_MOVEMENT_RIGHT
     db NPC_MOVEMENT_RIGHT
     db NPC_MOVEMENT_RIGHT
+    db NPC_MOVEMENT_DOWN
+    db NPC_MOVEMENT_DOWN
+    db NPC_MOVEMENT_DOWN
     db NPC_MOVEMENT_RIGHT
+    db NPC_MOVEMENT_RIGHT
+    db NPC_MOVEMENT_DOWN
+    db NPC_MOVEMENT_DOWN
+    db NPC_MOVEMENT_DOWN
+    db NPC_MOVEMENT_DOWN
+    db NPC_MOVEMENT_DOWN
     db -1
 
 %assign event_byte -1

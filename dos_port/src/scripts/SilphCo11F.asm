@@ -111,7 +111,9 @@ extern GBFadeOutToBlack
 extern GiveItem
 extern HideObject
 extern InitBattleEnemyParameters
+extern IsMoveSprite2Done
 extern MoveSprite
+extern MoveSprite2
 extern PlayDefaultMusic
 extern PlayMusic
 extern PrintText
@@ -482,8 +484,11 @@ SilphCo11FScript_6229c:
 
 %assign event_byte -1
 %assign event_byte_a -1
+; DEVIATION{class=projection; pret=scripts/SilphCo11F.asm:SilphCo11FJamesEncounterRightMovementData; behavior=Jessie and James start 2 tiles further south at y=10 via map_overrides/SilphCo11F.json instead of pret y=8 and walk 2 extra UP steps in all 6 encounter streams; evidence=player triggers at y=3 where DOS 320x200 shows y up to 9 so pret y=8 is on screen while y=10 is off-screen south in the hallway; lifetime=permanent while the viewport is the 320x200 projection}
 SilphCo11FJamesEncounterRightMovementData:
 SilphCo11FMovementData_622f5:
+    db 0x5
+    db 0x5
     db 0x5
     db 0x5
     db 0x5
@@ -496,9 +501,13 @@ SilphCo11FMovementData_622fb:
     db 0x5
     db 0x5
     db 0x5
+    db 0x5
+    db 0x5
     db 0xff
 SilphCo11FJamesEncounterMiddleMovementData:
 SilphCo11FMovementData_62300:
+    db 0x5
+    db 0x5
     db 0x5
     db 0x5
     db 0x5
@@ -511,9 +520,13 @@ SilphCo11FMovementData_62305:
     db 0x5
     db 0x5
     db 0x5
+    db 0x5
+    db 0x5
     db 0xff
 SilphCo11FJamesEncounterLeftMovementData:
 SilphCo11FMovementData_6230b:
+    db 0x5
+    db 0x5
     db 0x5
     db 0x5
     db 0x6
@@ -525,6 +538,8 @@ SilphCo11FMovementData_62311:
     db 0x5
     db 0x5
     db 0x5
+    db 0x5
+    db 0x5
     db 0x6
     db 0x5
     db 0x5
@@ -533,18 +548,23 @@ SilphCo11FMovementData_62311:
 %assign event_byte -1
 %assign event_byte_a -1
 SilphCo11FScript5:
-    mov edi, SilphCo11FJamesEncounterRightMovementData   ; pret: ld de, SilphCo11FJamesEncounterRightMovementData — MoveSprite takes it in EDI
+    ; DEVIATION{class=timing; pret=scripts/SilphCo11F.asm:SilphCo11FScript5; behavior=James (slot 4) and Jessie (slot 6) are armed together by MoveSprite2 and walk simultaneously instead of pret walking James to completion in Script5/6 and only then Jessie in Script8/9; evidence=the port shifts their start 2 tiles south for the 320x200 viewport which would make pret sequential pair walk unduly long, and MoveSprite2 arms Jessie on the second 90-byte half of wNPCMovementDirections while Script7 jumps to Script10 to skip pret second half; lifetime=permanent while the pair is staged for the wider viewport}
+    mov edi, SilphCo11FJamesEncounterRightMovementData
+    mov edx, SilphCo11FJessieEncounterRightMovementData
     CheckEitherEventSet EVENT_SILPH_CO_11_JESSIE_JAMES_ON_MIDDLE, EVENT_SILPH_CO_11_JESSIE_JAMES_ON_LEFT
     test al, al
     jz .got_movement_data
-    mov edi, SilphCo11FJamesEncounterMiddleMovementData   ; pret: ld de, SilphCo11FJamesEncounterMiddleMovementData — MoveSprite takes it in EDI
+    mov edi, SilphCo11FJamesEncounterMiddleMovementData
+    mov edx, SilphCo11FJessieEncounterMiddleMovementData
     cmp al, 1 << (EVENT_SILPH_CO_11_JESSIE_JAMES_ON_MIDDLE % 8)
     jz .got_movement_data
-    mov edi, SilphCo11FJamesEncounterLeftMovementData   ; pret: ld de, SilphCo11FJamesEncounterLeftMovementData — MoveSprite takes it in EDI
+    mov edi, SilphCo11FJamesEncounterLeftMovementData
+    mov edx, SilphCo11FJessieEncounterLeftMovementData
 .got_movement_data:
     mov al, 4
     mov [ebp + hSpriteIndex], al
-    call MoveSprite
+    mov bl, 6
+    call MoveSprite2
     mov al, PAD_BUTTONS | PAD_CTRL_PAD
     mov [ebp + wJoyIgnore], al
     mov al, SCRIPT_SILPHCO11F_SCRIPT6
@@ -556,9 +576,10 @@ SilphCo11FScript5:
 SilphCo11FScript6:
     mov al, PAD_BUTTONS | PAD_CTRL_PAD
     mov [ebp + wJoyIgnore], al
-    mov al, [ebp + wStatusFlags5]
-    test al, (1 << (BIT_SCRIPTED_NPC_MOVEMENT))
-    jz .nr_330
+    mov al, 4
+    mov bl, 6
+    call IsMoveSprite2Done
+    jc .nr_330
         ret
 .nr_330:
 SilphCo11FScript7:
@@ -574,6 +595,7 @@ SilphCo11FScript7:
     call Delay3
     mov al, PAD_SELECT | PAD_START | PAD_CTRL_PAD
     mov [ebp + wJoyIgnore], al
+    jmp SilphCo11FScript10
 SilphCo11FScript8:
     mov edi, SilphCo11FJessieEncounterRightMovementData   ; pret: ld de, SilphCo11FJessieEncounterRightMovementData — MoveSprite takes it in EDI
     CheckEitherEventSet EVENT_SILPH_CO_11_JESSIE_JAMES_ON_MIDDLE, EVENT_SILPH_CO_11_JESSIE_JAMES_ON_LEFT

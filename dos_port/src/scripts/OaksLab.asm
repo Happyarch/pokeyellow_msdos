@@ -275,9 +275,10 @@ OakEntryMovement:
     db NPC_MOVEMENT_UP
     db NPC_MOVEMENT_UP
     db NPC_MOVEMENT_UP
-    ; DEVIATION{class=projection; pret=scripts/OaksLab.asm:OakEntryMovement; behavior=Oak moves two extra steps up; evidence=Oak needs to move two extra steps up to actually make it off screen since we are using an expanded viewport; lifetime=permanent while using the expanded viewport}
+    ; DEVIATION{class=projection; pret=scripts/OaksLab.asm:OakEntryMovement; behavior=Oak moves three extra steps up; evidence=Oak needs to move three extra steps up from y=10 to y=4 (dy=-7) to actually make it off-screen north in the 320x200 expanded viewport; lifetime=permanent while using the expanded viewport}
     db NPC_MOVEMENT_UP
-    db NPC_MOVEMENT_UP 
+    db NPC_MOVEMENT_UP
+    db NPC_MOVEMENT_UP
     db -1
 
 %assign event_byte -1
@@ -996,13 +997,14 @@ OaksLabCalcRivalMovementScript:
     mov [ebp + hSpriteScreenYCoord], al
     mov al, 8
     mov [ebp + hSpriteMapXCoord], al
+    ; DEVIATION{class=projection; pret=scripts/OaksLab.asm:OaksLabCalcRivalMovementScript; behavior=the rival spawns 3 tiles further south (y=8..10 instead of y=5..7) and walks 3 extra steps both entering and exiting; evidence=player stands at y=1..3 where DOS 320x200 shows y up to py+6 so pret spawn y=5..7 pops in on screen while y=8..10 is off-screen south in the center aisle; lifetime=permanent while the viewport is the 320x200 projection}
     mov al, [ebp + wYCoord]
     cmp al, 3
     jnz .not_below_oak
-    mov al, 0x4
+    mov al, 0x7
     mov [ebp + wNPCMovementDirections2Index], al
     mov al, 0x30
-    mov bh, 11
+    mov bh, 14
     jmp .done
 
 %assign event_byte -1
@@ -1010,18 +1012,18 @@ OaksLabCalcRivalMovementScript:
 .not_below_oak:
     cmp al, 1
     jnz .not_above_oak
-    mov al, 0x2
+    mov al, 0x5
     mov [ebp + wNPCMovementDirections2Index], al
     mov al, 0x30
-    mov bh, 9
+    mov bh, 12
     jmp .done
 
 %assign event_byte -1
 %assign event_byte_a -1
 .not_above_oak:
-    mov al, 0x3
+    mov al, 0x6
     mov [ebp + wNPCMovementDirections2Index], al
-    mov bh, 10
+    mov bh, 13
     mov al, [ebp + wXCoord]
     cmp al, 4
     jnz .not_left_of_oak
