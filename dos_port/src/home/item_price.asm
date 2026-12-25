@@ -31,8 +31,8 @@ GetItemPrice:
     cmp al, HM01
     jnc .machine                     ; TMs/HMs handled separately
 
-    movzx eax, al
-    dec eax                          ; 0-based item index
+    dec al                           ; 8-bit wrap on wCurItem == 0 (matches SM83 dec a)
+    movzx eax, al                    ; 0-based item index
     lea ecx, [eax + eax*2]           ; * 3 (bytes per entry)
     lea esi, [ItemPrices]
     add esi, ecx                     ; -> entry's MSB
@@ -43,7 +43,10 @@ GetItemPrice:
     mov [ebp + hItemPrice + 1], al
     mov al, [esi + 2]
     mov [ebp + hItemPrice + 2], al
+    mov edx, hItemPrice
     ret
 
 .machine:
-    jmp GetMachinePrice
+    call GetMachinePrice
+    mov edx, hItemPrice              ; preserves CF from GetMachinePrice
+    ret

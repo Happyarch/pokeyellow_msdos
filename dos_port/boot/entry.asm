@@ -490,10 +490,12 @@ parse_cmdline:
     jz .no_baud
     cmp eax, 115200
     ja .no_baud
+    push ecx
     mov ecx, eax
     mov eax, 115200
     xor edx, edx
     div ecx                       ; divisor = 115200 / baud
+    pop ecx
     test eax, eax
     jz .no_baud
     cmp eax, 0xFFFF
@@ -563,24 +565,27 @@ parse_cmdline:
     mov edi, arg_tcp
     call find_token_pos
     jnz .no_tcp
+    push esi
     mov esi, eax
     mov edi, g_net_tcp_peer_ip
     call parse_dotted_quad
-    jc .no_tcp
+    jc .tcp_fail
     mov word [g_net_tcp_peer_port], 8368
     cmp byte [esi], ':'
     jne .tcp_have_addr
     inc esi
     mov eax, esi
     call parse_decimal
-    jc .no_tcp
+    jc .tcp_fail
     test eax, eax
-    jz .no_tcp
+    jz .tcp_fail
     cmp eax, 0xFFFF
-    ja .no_tcp
+    ja .tcp_fail
     mov [g_net_tcp_peer_port], ax
 .tcp_have_addr:
     mov byte [g_net_tcp_mode], 2
+.tcp_fail:
+    pop esi
 .no_tcp:
     ; /IP= /MASK= /GW= — static config, dotted-quad, no port suffix. A
     ; malformed value leaves the field at its prior value (0.0.0.0 default);
@@ -589,23 +594,29 @@ parse_cmdline:
     mov edi, arg_ip
     call find_token_pos
     jnz .no_ip
+    push esi
     mov esi, eax
     mov edi, g_net_ip_local
     call parse_dotted_quad
+    pop esi
 .no_ip:
     mov edi, arg_mask
     call find_token_pos
     jnz .no_mask
+    push esi
     mov esi, eax
     mov edi, g_net_ip_mask
     call parse_dotted_quad
+    pop esi
 .no_mask:
     mov edi, arg_gw
     call find_token_pos
     jnz .no_gw
+    push esi
     mov esi, eax
     mov edi, g_net_ip_gw
     call parse_dotted_quad
+    pop esi
 .no_gw:
 
     ; --- printer configuration flags ---

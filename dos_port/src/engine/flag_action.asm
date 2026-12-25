@@ -10,6 +10,7 @@ global FlagAction
 
 FlagActionPredef:
 	call GetPredefRegisters
+	mov cl, bl                  ; GetPredefRegisters restores C into BL; FlagAction reads CL
 	; fallthrough
 FlagAction:
 	push esi

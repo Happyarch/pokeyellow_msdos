@@ -101,7 +101,14 @@ SilphCoElevatorCopyWarpMapsScript:
     mov esi, SilphCoElevatorWarpMaps
     mov dx, wElevatorWarpMaps
     mov bx, SilphCoElevatorWarpMaps.End - SilphCoElevatorWarpMaps
-    call CopyData
+    push edi
+    movzx ecx, bx
+    movzx edi, dx
+    lea edi, [ebp + edi]
+    rep movsb
+    mov edx, edi
+    sub edx, ebp
+    pop edi
     ret
 
 %assign event_byte -1

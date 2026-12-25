@@ -100,7 +100,15 @@ CeladonMartElevatorCopyWarpMapsScript:
     mov esi, CeladonMartElevatorWarpMaps
     mov dx, wElevatorWarpMaps
     mov bx, CeladonMartElevatorWarpMaps.End - CeladonMartElevatorWarpMaps
-    jmp CopyData
+    push edi
+    movzx ecx, bx
+    movzx edi, dx
+    lea edi, [ebp + edi]
+    rep movsb
+    mov edx, edi
+    sub edx, ebp
+    pop edi
+    ret
 
 %assign event_byte -1
 %assign event_byte_a -1

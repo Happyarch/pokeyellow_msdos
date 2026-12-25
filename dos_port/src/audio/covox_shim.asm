@@ -224,8 +224,9 @@ covox_silence:
 ; covox_shutdown — leave the DAC silent on exit. Tail-jump (tandy_shutdown
 ; shape); silence's own save/restore keeps every register. Preserves all.
 covox_shutdown:
+    call covox_silence
     mov byte [g_covox_on], 0
-    jmp covox_silence
+    ret
 
 ; ===========================================================================
 ; covox_pass — the per-tick render. Stage-2 audio_tick calls this (DelayFrame
@@ -282,10 +283,10 @@ covox_pass:
     ; Dynamic refill: match the ISR consumption exactly so the ring buffer never
     ; drifts, overruns, or starves regardless of frame rate (SGB 61.17 Hz vs DMG 59.73 Hz).
     ; Target buffer depth: 234 samples (~2 frames cushion at 7 kHz).
-    movzx eax, word [s_rd]
-    add eax, 234
-    movzx edx, word [s_wr]
-    sub eax, edx                  ; EAX = (s_rd + 234) - s_wr
+    mov ax, [s_rd]
+    add ax, 234
+    sub ax, [s_wr]
+    movsx eax, ax                 ; EAX = (s_rd + 234) - s_wr (16-bit modular)
     jns .haveNeeded
     xor eax, eax                  ; ahead of target: render 0
 .haveNeeded:
@@ -823,27 +824,38 @@ covox_sweep:
     add ecx, 128
     cmp ecx, eax
     jb .store
+.loop:
     sub ecx, eax
-    mov [edi + CS_SWACC], cx
+    push eax
+    push ecx
     ; f' = f +/- (f >> n)
     movzx eax, word [edi + CS_FREQ]
     mov edx, eax
     mov cl, [edi + CS_SWEEP]
     and cl, 7
-    jz .done                      ; shift 0 -> no frequency change
+    jz .noFreqChange              ; shift 0 -> no frequency change
     shr eax, cl
     test byte [edi + CS_SWEEP], 8
     jnz .down
     add edx, eax
     cmp edx, 2048
-    jb .apply
+    jb .stepOk
+    pop ecx
+    pop eax
+    mov word [edi + CS_SWACC], 0
     jmp covox_keyoff                ; overflow silences the channel (GB rule)
 .down:
     sub edx, eax
-    jns .apply
+    jns .stepOk
     xor edx, edx
-.apply:
+.stepOk:
     mov [edi + CS_FREQ], dx
+.noFreqChange:
+    pop ecx
+    pop eax
+    cmp ecx, eax
+    jae .loop
+    mov [edi + CS_SWACC], cx
     ret
 .store:
     mov [edi + CS_SWACC], cx

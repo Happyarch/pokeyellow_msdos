@@ -363,8 +363,14 @@ input_config_load:
     mov edx, edi
     int 0x31
 
+    test word [edi + RMCS_FLAGS], 1
+    jnz .read_err
     mov eax, [edi + RMCS_EAX]               ; bytes read
     mov [cfg_file_bytes], eax
+    jmp .close_file
+.read_err:
+    mov dword [cfg_file_bytes], 0
+.close_file:
 
     ; Close file handle (INT 21h AH=3Eh)
     lea edi, [rmcs]
@@ -601,7 +607,6 @@ apply_config_key_val:
 
     ; Matched! Pop opt_table ptr
     pop esi
-    mov edi, [esi + 4]                      ; EDI = target byte ptr
     mov eax, [esi + 8]                      ; EAX = parse type
 
     ; The two DEVICE rows share the key text "DEVICE" — the [section] decides
@@ -624,6 +629,7 @@ apply_config_key_val:
     cmp byte [cfg_section], 3
     jne .section_mismatch
 .dispatch_parse:
+    mov edi, [esi + 4]                      ; EDI = target byte ptr (after section check passes)
     ; Parse value [EBP .. ECX) based on type
     cmp eax, PARSE_TYPE_SCANCODE
     je .parse_scancode

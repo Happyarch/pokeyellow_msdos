@@ -109,7 +109,14 @@ RocketHideoutElevatorScript:
     mov esi, RocketHideoutElevatorWarpMaps
     mov dx, wElevatorWarpMaps
     mov bx, RocketHideoutElevatorWarpMaps.End - RocketHideoutElevatorWarpMaps
-    call CopyData
+    push edi
+    movzx ecx, bx
+    movzx edi, dx
+    lea edi, [ebp + edi]
+    rep movsb
+    mov edx, edi
+    sub edx, ebp
+    pop edi
     ret
 
 %assign event_byte -1

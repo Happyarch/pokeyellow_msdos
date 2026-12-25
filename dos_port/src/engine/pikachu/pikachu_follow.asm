@@ -82,14 +82,14 @@ global Func_fc793
 global Func_fc7aa
 global Pointer_fc7e3
 global Func_fc803
-global Func_fc82e
+global CheckWalkAnimationDone
 global Func_fc835
 global Func_fc842
 global PointerTable_fc85a
 global Func_fc862
 global asm_fc87f
-global Func_fc8c7
-global Pointer_fc8d6
+global AdjustPikachuSpriteStatePixelOffsets
+global PikachuSpriteStatePixelOffsets
 global Func_fc8f8
 global asm_fc904
 global Func_fc92b
@@ -621,7 +621,7 @@ Func_fc76a:
     mov [ebp + esi], al
     mov [ebp + esi + 1], al
     call UpdatePikachuWalkingSprite
-    call Func_fc82e
+    call CheckWalkAnimationDone
     jc .skip
     push ebx
     movzx esi, byte [ebp + hCurrentSpriteOffset]
@@ -718,9 +718,9 @@ Func_fc803:
     ret
 
 ; ===========================================================================
-; Func_fc82e — pret pikachu_follow.asm:Func_fc82e
+; CheckWalkAnimationDone — pret pikachu_follow.asm:CheckWalkAnimationDone
 ; ===========================================================================
-Func_fc82e:
+CheckWalkAnimationDone:
     mov al, [ebp + wWalkCounter]
     and al, al
     jz .ret
@@ -759,7 +759,7 @@ PointerTable_fc85a:
     dd Func_fc95d
 
 ; ===========================================================================
-; Func_fc862 & asm_fc87f & Func_fc8c7 — pret pikachu_follow.asm (State 6)
+; Func_fc862 & asm_fc87f & AdjustPikachuSpriteStatePixelOffsets — pret pikachu_follow.asm (State 6)
 ; ===========================================================================
 Func_fc862:
     dec al
@@ -781,8 +781,8 @@ Func_fc862:
 asm_fc87f:
     mov dl, [ebp + wPikachuSpriteStateYPixelOffset]   ; e
     mov dh, [ebp + wPikachuSpriteStateXPixelOffset]   ; d
-    call Func_fc82e
-    jc Func_fc8c7
+    call CheckWalkAnimationDone
+    jc AdjustPikachuSpriteStatePixelOffsets
     call SetPikachuOverworldStateFlag2
     mov al, [ebp + ebx + SPRITESTATEDATA1_YPIXELS]
     sub al, dl
@@ -795,12 +795,12 @@ asm_fc87f:
     add esi, ebx
     movzx edx, byte [ebp + esi]
     dec dl                              ; dec a
-    mov al, [Pointer_fc8d6 + edx*2]
+    mov al, [PikachuSpriteStatePixelOffsets + edx*2]
     mov [ebp + wPikachuSpriteStateYPixelOffset], al
     add al, cl
     mov [ebp + ebx + SPRITESTATEDATA1_YPIXELS], al
 
-    mov al, [Pointer_fc8d6 + edx*2 + 1]
+    mov al, [PikachuSpriteStatePixelOffsets + edx*2 + 1]
     mov [ebp + wPikachuSpriteStateXPixelOffset], al
     add al, ch
     mov [ebp + ebx + SPRITESTATEDATA1_XPIXELS], al
@@ -811,7 +811,7 @@ asm_fc87f:
 .ret:
     ret
 
-Func_fc8c7:
+AdjustPikachuSpriteStatePixelOffsets:
     mov al, [ebp + ebx + SPRITESTATEDATA1_YPIXELS]
     sub al, dl
     mov [ebp + ebx + SPRITESTATEDATA1_YPIXELS], al
@@ -820,7 +820,7 @@ Func_fc8c7:
     mov [ebp + ebx + SPRITESTATEDATA1_XPIXELS], al
     jmp Func_fc835
 
-Pointer_fc8d6:
+PikachuSpriteStatePixelOffsets:
     db  0,  0
     db -2,  1
     db -4,  2
@@ -850,7 +850,7 @@ Func_fc8f8:
     add esi, ebx
     mov byte [ebp + esi], 0x30
 asm_fc904:
-    call Func_fc82e
+    call CheckWalkAnimationDone
     jc Func_fc835
     call SetPikachuOverworldStateFlag2
     mov esi, wSpritePikachuStateData1IntraAnimFrameCounter - wSpritePikachuStateData1
@@ -888,7 +888,7 @@ Func_fc92b:
     add esi, ebx
     mov byte [ebp + esi], 0x08
 asm_fc937:
-    call Func_fc82e
+    call CheckWalkAnimationDone
     jc Func_fc835
     call SetPikachuOverworldStateFlag2
     mov esi, wSpritePikachuStateData1IntraAnimFrameCounter - wSpritePikachuStateData1
@@ -925,7 +925,7 @@ Func_fc95d:
     add esi, ebx
     mov byte [ebp + esi], 0x09
 asm_fc969:
-    call Func_fc82e
+    call CheckWalkAnimationDone
     jc Func_fc835
     call SetPikachuOverworldStateFlag2
     mov esi, wSpritePikachuStateData1IntraAnimFrameCounter - wSpritePikachuStateData1

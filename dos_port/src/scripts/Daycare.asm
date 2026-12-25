@@ -294,7 +294,8 @@ DaycareGentlemanText:
     mov [ebp + wCurPartySpecies], al              ; ld [wCurPartySpecies], a
     mov al, [ebp + wPartyCount]                   ; ld a, [wPartyCount]
     dec al                                        ; dec a
-    pushfd                                        ; push af
+    push eax                                      ; push af (preserve A = party index)
+    pushfd
     mov bx, PARTYMON_STRUCT_LENGTH                ; ld bc, PARTYMON_STRUCT_LENGTH
     push ebx                                      ; push bc
     mov esi, wPartyMon1Moves                      ; ld hl, wPartyMon1Moves
@@ -310,12 +311,13 @@ DaycareGentlemanText:
     call WriteMonMoves                            ; predef WriteMonMoves
     pop ebx                                       ; pop bc
     popfd                                         ; pop af
+    pop eax
 
 ; set mon's HP to max
     mov esi, wPartyMon1HP                         ; ld hl, wPartyMon1HP
     call AddNTimes                                ; call AddNTimes
     mov edx, esi                                  ; ld d, h / ld e, l
-    mov bx, MON_MAXHP - MON_HP                    ; ld bc, MON_MAXHP - MON_HP
+    mov ebx, MON_MAXHP - MON_HP                   ; ld bc, MON_MAXHP - MON_HP
     add esi, ebx                                  ; add hl, bc
     mov al, [ebp + esi]                           ; ld a, [hli]
     inc esi

@@ -366,10 +366,12 @@ sb_dma_play:
     ; 10. DSP speaker on (command 0xD1)
     mov al, 0xD1
     call dsp_write
+    jc .fail_dma
 
     ; 11. Set time constant (command 0x40)
     mov al, 0x40
     call dsp_write
+    jc .fail_dma
 
     ; Time constant argument: TC = 256 - (1000000 / rate)
     test edx, edx
@@ -384,20 +386,24 @@ sb_dma_play:
     pop ecx
     neg al                        ; AL = 256 - (1000000 / rate)
     call dsp_write
-
-    ; Set active flag
-    mov byte [g_sb_dma_active], 1
+    jc .fail_dma
 
     ; 12. DSP command 0x14: 8-bit single-cycle DMA DAC output
     mov al, 0x14
     call dsp_write
+    jc .fail_dma
 
     ; 13. Transfer length - 1 (lo byte, then hi byte)
     mov eax, ecx
     dec eax
     call dsp_write                ; lo byte
+    jc .fail_dma
     mov al, ah
     call dsp_write                ; hi byte
+    jc .fail_dma
+
+    ; Set active flag only once DMA transfer has been armed
+    mov byte [g_sb_dma_active], 1
 
     clc
     pop edx
@@ -405,6 +411,10 @@ sb_dma_play:
     pop ebx
     ret
 
+.fail_dma:
+    mov byte [g_sb_dma_active], 0
+    mov al, 0x05                  ; mask DMA channel 1 on DSP timeout
+    out 0x0A, al
 .fail:
     stc
     pop edx

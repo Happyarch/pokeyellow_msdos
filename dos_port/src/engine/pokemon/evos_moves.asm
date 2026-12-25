@@ -470,7 +470,9 @@ Evolution_PartyMonLoop:
     mov bh, FLAG_SET
     mov esi, wPokedexOwned
     push ebx
+    push ecx
     call Evolution_FlagAction       ; pret: call Evolution_FlagAction
+    pop ecx
     pop ebx
     mov esi, wPokedexSeen
     call Evolution_FlagAction       ; pret: call Evolution_FlagAction

@@ -647,7 +647,7 @@ cms_setfreq:
     cmp cl, [c_lastncol]
     je .ndone
     mov [c_lastncol], cl
-    shl cl, 2                     ; high pair: noise generator 1 (voices 4-6)
+    shl cl, 4                     ; high pair (bits 5-4): noise generator 1 (voices 4-6)
     mov ah, cl                    ; low pair stays 0 (generator 0 unused)
     mov al, CMS_R_NCOL
     call cms_wreg
@@ -672,27 +672,38 @@ cms_sweep:
     add ecx, 128
     cmp ecx, eax
     jb .store
+.loop:
     sub ecx, eax
-    mov [edi + CMS_SWACC], cx
+    push eax
+    push ecx
     ; f' = f +/- (f >> n)
     movzx eax, word [edi + CMS_FREQ]
     mov edx, eax
     mov cl, [edi + CMS_SWEEP]
     and cl, 7
-    jz .done                      ; shift 0 -> no frequency change
+    jz .noFreqChange              ; shift 0 -> no frequency change
     shr eax, cl
     test byte [edi + CMS_SWEEP], 8
     jnz .down
     add edx, eax
     cmp edx, 2048
-    jb .apply
+    jb .stepOk
+    pop ecx
+    pop eax
+    mov word [edi + CMS_SWACC], 0
     jmp cms_keyoff              ; overflow silences the channel (GB rule)
 .down:
     sub edx, eax
-    jns .apply
+    jns .stepOk
     xor edx, edx
-.apply:
+.stepOk:
     mov [edi + CMS_FREQ], dx
+.noFreqChange:
+    pop ecx
+    pop eax
+    cmp ecx, eax
+    jae .loop
+    mov [edi + CMS_SWACC], cx
     jmp cms_setfreq
 .store:
     mov [edi + CMS_SWACC], cx

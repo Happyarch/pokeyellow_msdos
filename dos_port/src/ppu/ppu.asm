@@ -679,6 +679,10 @@ render_bg:
 
 .not_overworld:
     movzx ecx, byte [ebp + IO_SCX]
+    cmp ecx, SURF_W - RENDER_W
+    jbe .not_ow_scx_ok
+    mov ecx, SURF_W - RENDER_W
+.not_ow_scx_ok:
     mov dword [bg_scx], ecx
     mov dword [sprite_shift_x], 0
     movzx ecx, byte [ebp + IO_SCY]
@@ -1375,7 +1379,8 @@ rebuild_tile_cache:
 ; Clobbers EAX, ECX.
 ; ---------------------------------------------------------------------------
 %macro SPR_COL 2
-    movzx eax, byte [ebx + (%2)]         ; color 0..3
+    movzx eax, byte [ebx + (%2)]         ; color 0..3 (strip baked tile_pal band)
+    and eax, 3
     test eax, eax
     jz %%skip                            ; color 0 = transparent
     lea ecx, [edx + (%1)]                ; px = sx + col
@@ -1398,7 +1403,8 @@ rebuild_tile_cache:
 ; single unsigned `cmp/jae` trick does not apply here because x0 may be nonzero,
 ; hence the explicit pair. Vertical clipping is done once per row, not per pixel.
 %macro SPR_COL_CLIP 2
-    movzx eax, byte [ebx + (%2)]         ; color 0..3
+    movzx eax, byte [ebx + (%2)]         ; color 0..3 (strip baked tile_pal band)
+    and eax, 3
     test eax, eax
     jz %%skip                            ; color 0 = transparent
     lea ecx, [edx + (%1)]                ; px = sx + col
@@ -1866,12 +1872,14 @@ render_window:
 .win_left_clip:
     ; wx_adj < 0: skip the first -wx_adj pixels of the row, copy into backbuf[0..].
     neg edx                            ; EDX = number of leading columns to clip
+    mov eax, [win_clip_w]              ; box content width (see right-copy clamp above)
+    cmp eax, edx
+    jbe .win_inc_ctr                   ; completely clipped off left edge
+    sub eax, edx                       ; content px remaining after the clip
     mov esi, [win_src]
     add esi, edx
     push ecx
     mov ecx, RENDER_W
-    mov eax, [win_clip_w]              ; box content width (see right-copy clamp above)
-    sub eax, edx                       ; content px remaining after the clip
     cmp ecx, eax
     jbe .do_left_copy
     mov ecx, eax                       ; clamp — only blit real box content, not filler
@@ -1999,6 +2007,8 @@ add_window:
 decode_win_row8:
     mov edx, [win_map_row]             ; GB address of the row's first tile id
     mov ecx, [win_ntiles]
+    test ecx, ecx
+    jle .done_ret
     mov edi, win_rowbuf8               ; dest cursor: advances 8 px per tile
 .tile:
     movzx eax, byte [ebp + edx]        ; tile id (movzx clears AH — see below)
@@ -2024,6 +2034,7 @@ decode_win_row8:
     add edi, 8
     dec ecx
     jnz .tile
+.done_ret:
     ret
 
     ; --- per-cell override: strip tile_pal's baked band, apply this cell's -----

@@ -778,7 +778,7 @@ PlayTrainerMusic:
 .male:
     mov al, MUSIC_MEET_MALE_TRAINER
 .play:
-    ; pret: ld [wNewSoundID], a; jp PlaySound.  Port PlaySound takes the id in AL.
+    mov [ebp + wNewSoundID], al                 ; pret: ld [wNewSoundID], a; jp PlaySound
     jmp PlaySound
 .retNow:
     ret

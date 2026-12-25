@@ -75,8 +75,8 @@ TransformEffect_:
 ; bit 6 set — Transform can never be blocked by a charging Fly/Dig target via
 ; this path.
 %if BUG_FIX_LEVEL >= 2
-    mov al, [ebp + wEnemyBattleStatus1] ; fix: keep the loaded status byte alive for
-                                         ; the INVULNERABLE test at .hitTest (branch on
+    mov al, [ebp + wPlayerBattleStatus1]; fix: check the player's (target's) status byte
+                                         ; for the INVULNERABLE test at .hitTest (branch on
                                          ; hWhoseTurn separately so AL isn't clobbered)
     cmp byte [ebp + hWhoseTurn], 0
     jnz .hitTest

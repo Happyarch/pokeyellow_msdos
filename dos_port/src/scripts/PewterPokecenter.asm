@@ -138,7 +138,14 @@ PewterJigglypuff:
     mov esi, .FacingDirections
     mov dx, wJigglypuffFacingDirections
     mov bx, .FacingDirectionsEnd - .FacingDirections
-    call CopyData
+    push edi
+    movzx ecx, bx
+    movzx edi, dx
+    lea edi, [ebp + edi]
+    rep movsb
+    mov edx, edi
+    sub edx, ebp
+    pop edi
 
     mov al, [ebp + wSprite03StateData1ImageIndex]
     mov esi, wJigglypuffFacingDirections

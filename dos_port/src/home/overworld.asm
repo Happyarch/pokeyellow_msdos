@@ -3735,6 +3735,7 @@ CheckForTilePairCollisions2:
     mov [ebp + wTilePlayerStandingOn], al
     mov dh, al                                     ; DH = tile the player stands on (pret wTilePlayerStandingOn)
 CheckForTilePairCollisions:
+    mov dh, [ebp + wTilePlayerStandingOn]     ; pret .tilesetMatches reloads [wTilePlayerStandingOn]
     mov cl, [ebp + wTileInFrontOfPlayer]      ; c = tile in front
 .loop:
     mov bl, [ebp + wCurMapTileset]              ; b = current tileset (pret re-reads each iter)

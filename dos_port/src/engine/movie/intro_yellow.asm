@@ -2,7 +2,8 @@
 ;
 ; Faithful translation of pret engine/movie/intro_yellow.asm: the scene engine
 ; (PlayIntroScene, InitYellowIntroGFXAndMusic, all 18 YellowIntroScene0..17
-; handlers via Jumptable_f9906, Func_fa06e and the flying-Pikachu helpers), the
+; handlers via IntroCutsceneJumptable, GetIntroCutsceneJumptableEntry and the
+; flying-Pikachu helpers), the
 ; animated-object jumptable + behavior callbacks
 ; (ExecuteCurrentAnimatedObjectCallback via YellowIntro_AnimatedObjectJumptable),
 ; and the sine helpers, plus the spawn-state table (pret defines it here). The
@@ -11,11 +12,9 @@
 ; into this file); CopyYellowIntroAnimatedObjectData composes all three into GB
 ; space at W_INTRO_ANIM_DATA at intro init.
 ;
-; The pret-only bank thunks Bank3E_CopyData / Bank3E_FillMemory are not defined
-; here: Bank3E_CopyData is inlined at its one caller (DEVIATION at
-; YellowIntro_Copy8BitSineWave), and Bank3E_FillMemory — pret's in-bank copy of
-; home FillMemory, byte-identical logic — is realized by the shared home
-; FillMemory (banking; every call site comments the pret name).
+; YellowIntro_CopyData and YellowIntro_FillMemory are defined below (the former
+; copies flat->GB for YellowIntro_Copy8BitSineWave, the latter tail-jumps to
+; home FillMemory).
 ;
 ; Register map (as reached from the engine): EBX = current-struct base (pret BC),
 ; ESI = HL, EDX = DE, AL = A, EBP = GB base. Struct byte offsets are raw literals
@@ -33,22 +32,26 @@ bits 32
 ; writes below cross-reference against pret by name (faithdiff matches stores by name).
 
 global YellowIntro_AnimatedObjectJumptable
-global Func_fa007, Func_fa008, Func_fa014, Func_fa02b, Func_fa062
-global Func_fa03f, Func_fa051, Func_fa077, Func_fa079, Func_fa08e
-global Func_f98a2, Func_f98cb, YellowIntro_NextScene
+global YellowIntroAnimatedObjectFn_DoNothing, YellowIntroAnimatedObjectFn_MoveLeft
+global YellowIntroAnimatedObjectFn_MoveRightAndDown, YellowIntroAnimatedObjectFn_MoveUpThenBob
+global YellowIntroAnimatedObjectFn_ChangeXCoord
+global Func_fa03f, Func_fa051, Intro_Cosine, Intro_Sine, Func_fa08e
+global AlternateSurfingPikachuSpritePalette, AlternateFlyingPikachuSpritePalette
+global YellowIntro_NextScene
 global LoadYellowIntroObjectAnimationDataPointers
 global YellowIntro_SpawnAnimatedObjectAndSavePointer, YellowIntro_MaskCurrentAnimatedObjectStruct
 global YellowIntro_SetTimerFor128Frames, YellowIntro_SetTimerFor88Frames
 global YellowIntro_CheckFrameTimerDecrement
 global YellowIntroScene1, YellowIntroScene5, YellowIntroScene9
 global YellowIntroScene13, YellowIntroScene17, YellowIntroScene3
-global Func_fa06e, YellowIntroScene0, Func_f98fc, Jumptable_f9906
+global GetIntroCutsceneJumptableEntry, YellowIntroScene0, DoIntroCutscene, IntroCutsceneJumptable
 global InitYellowIntroGFXAndMusic, PlayIntroScene
 global YellowIntroScene16, YellowIntro_LoadDMGPalAndIncrementCounter
 global YellowIntro_BlankPalsDelay2AndDisableLCD, YellowIntroScene15
 global YellowIntro_Copy8BitSineWave, LoadYellowIntroFlyingSpeedBars
 global YellowIntro_BlankTileMap, YellowIntro_BlankOAMBuffer, YellowIntro_BlankPalettes
-global Func_f9e9a, Func_f9e5f
+global YellowIntro_CopyData, YellowIntro_FillMemory
+global YellowIntro_PrepareNextScenePalette, YellowIntro_LetterboxRunningPikachu
 
 extern SpawnAnimatedObject, MaskCurrentAnimatedObjectStruct, MaskAllAnimatedObjectStructs
 extern DelayFrames, DelayFrame, DisableLCD, FillMemory
@@ -118,8 +121,8 @@ LoadYellowIntroObjectAnimationDataPointers:
     ret
 
 ; ---------------------------------------------------------------------------
-; Func_f98a2 — scene-7 hook: OR $1 into the OAM attribute byte of the surfing
-; Pikachu's OBJ.
+; AlternateSurfingPikachuSpritePalette — scene-7 hook: OR $1 into the OAM
+; attribute byte of the surfing Pikachu's OBJ.
 ;
 ; BIT 0 IS NOT THE BG-PRIORITY BIT — this comment used to say it was, and the
 ; wrong model is worth naming because it is easy to reach for. In a GB OAM
@@ -134,7 +137,7 @@ LoadYellowIntroObjectAnimationDataPointers:
 ; palette (YellowIntroPaletteAction overrides entry 1 of the BG table ONLY).
 ; Do not "simplify" this to a priority write on that basis.
 ; ---------------------------------------------------------------------------
-Func_f98a2:
+AlternateSurfingPikachuSpritePalette:
     mov al, [ebp + wShadowOAMSprite08Attributes]
     or al, 0x1
     mov [ebp + wShadowOAMSprite08Attributes], al
@@ -153,11 +156,12 @@ Func_f98a2:
     ret
 
 ; ---------------------------------------------------------------------------
-; Func_f98cb — scene-0xb hook: the same OR $1 on the flying-Pikachu OBJ, i.e.
-; CGB OBJ palette 0 -> 1, not a priority write. See Func_f98a2 above for why
-; bit 0 is the palette-number LSB and not OAM_BEHIND_BG.
+; AlternateFlyingPikachuSpritePalette — scene-0xb hook: the same OR $1 on the
+; flying-Pikachu OBJ, i.e. CGB OBJ palette 0 -> 1, not a priority write. See
+; AlternateSurfingPikachuSpritePalette above for why bit 0 is the
+; palette-number LSB and not OAM_BEHIND_BG.
 ; ---------------------------------------------------------------------------
-Func_f98cb:
+AlternateFlyingPikachuSpritePalette:
     mov al, [ebp + wShadowOAMSprite18Attributes]
     or al, 0x1
     mov [ebp + wShadowOAMSprite18Attributes], al
@@ -245,8 +249,9 @@ YellowIntroScene1:
     call YellowIntro_NextScene
     ret
 
-; Scene 4 — "running Pikachu 2": pump the music, lay out the framed BG (Func_f9e5f),
-; spawn animated object $2, reset the DMG palettes, arm a 128-frame timer, advance.
+; Scene 4 — "running Pikachu 2": pump the music, lay out the framed BG
+; (YellowIntro_LetterboxRunningPikachu), spawn animated object $2, reset the
+; DMG palettes, arm a 128-frame timer, advance.
 ; ---------------------------------------------------------------------------
 ; YellowIntro_PublishGraphicAttr — port realization of pret's TWO rVBK bank-1
 ; attribute writes over the 6x6 box at $98d4: YellowIntroScene2_PlaceGraphic
@@ -299,13 +304,13 @@ YellowIntroScene4:
     call YellowIntro_PublishGraphicAttr
     xor al, al
     mov [ebp + hLCDCPointer], al                 ; ldh [hLCDCPointer], a
-    call Func_f9e5f
+    call YellowIntro_LetterboxRunningPikachu
     mov dh, 0x58                                    ; lb de, $58, $58
     mov dl, 0x58
     mov al, 0x2
     call YellowIntro_SpawnAnimatedObjectAndSavePointer
     xor al, al
-    call Func_f9e9a
+    call YellowIntro_PrepareNextScenePalette
     call YellowIntro_SetTimerFor128Frames
     call YellowIntro_NextScene
     ret
@@ -341,7 +346,7 @@ YellowIntroScene6:
     mov esi, wTileMap + INTRO_BG_ROW_OFF          ; GB rows 0-2 (at the BG row origin)
     mov bx, 3 * SCREEN_TILES_W                     ; ld bc, $60  (rows 0-2)
     xor al, al
-    call FillMemory                                ; call Bank3E_FillMemory
+    call YellowIntro_FillMemory                    ; call YellowIntro_FillMemory
     mov esi, wTileMap + INTRO_BG_ROW_OFF + 3 * SCREEN_TILES_W  ; GB row 3 (col 0 start: the 32-col stripe covers the visible cols 10-29 with matching parity)
     ; pret writes 16 pairs = the GB map's full 32 columns. The port's canvas is
     ; SCREEN_WIDTH (40) wide and MovieMirrorSurface reads all of it (cols 10-39
@@ -367,13 +372,13 @@ YellowIntroScene6:
     mov esi, wTileMap + INTRO_BG_ROW_OFF + 4 * SCREEN_TILES_W  ; GB rows 4-to-end
     mov bx, SCREEN_AREA - INTRO_BG_ROW_OFF - 4 * SCREEN_TILES_W ; capped at the surface bottom (origin-shifted)
     mov al, 0x10
-    call FillMemory
+    call YellowIntro_FillMemory
     mov dh, 0x40                                   ; lb de, $40, $f8
     mov dl, 0xf8
     mov al, 0x5
     call YellowIntro_SpawnAnimatedObjectAndSavePointer
     mov al, 0x1
-    call Func_f9e9a
+    call YellowIntro_PrepareNextScenePalette
     call YellowIntro_SetTimerFor88Frames
     call YellowIntro_NextScene
     ret
@@ -432,13 +437,13 @@ YellowIntroScene8:
     call UpdateMusicCTimes
     xor al, al
     mov [ebp + hLCDCPointer], al                 ; ldh [hLCDCPointer], a
-    call Func_f9e5f
+    call YellowIntro_LetterboxRunningPikachu
     mov dh, 0x58                                    ; lb de, $58, $58
     mov dl, 0x58
     mov al, 0x3
     call YellowIntro_SpawnAnimatedObjectAndSavePointer
     xor al, al
-    call Func_f9e9a
+    call YellowIntro_PrepareNextScenePalette
     call YellowIntro_SetTimerFor128Frames
     call YellowIntro_NextScene
     ret
@@ -467,11 +472,11 @@ YellowIntroScene10:
     mov esi, wTileMap                             ; ld hl, vBGMap0
     mov bx, SCREEN_AREA                            ; ld bc, $400  (clear whole map)
     xor al, al
-    call FillMemory                                ; call Bank3E_FillMemory
+    call YellowIntro_FillMemory                    ; call YellowIntro_FillMemory
     mov esi, wTileMap + INTRO_BG_ROW_OFF          ; GB rows 0-7 (at the BG row origin)
     mov bx, 8 * SCREEN_TILES_W                     ; ld bc, $100  (rows 0-7)
     mov al, 0x2
-    call FillMemory
+    call YellowIntro_FillMemory
     mov esi, wTileMap + INTRO_BG_ORIGIN + 8 * SCREEN_TILES_W       ; ld hl, $9900  (GB row 8, col 0)
     mov edi, Unkn_f9b6e                            ; ld de, Unkn_f9b6e  (flat)
     mov bh, 6                                      ; lb bc, 6, 20
@@ -492,7 +497,7 @@ YellowIntroScene10:
     mov al, 0x6
     call YellowIntro_SpawnAnimatedObjectAndSavePointer
     mov al, 0x1
-    call Func_f9e9a
+    call YellowIntro_PrepareNextScenePalette
     call YellowIntro_SetTimerFor128Frames
     call YellowIntro_NextScene
     ret
@@ -547,9 +552,9 @@ YellowIntroScene11:
     call YellowIntro_NextScene
     ret
 
-; Scene 12 — "closing pan": lay out the framed BG (the Func_f9e5f pattern, inlined
-; as in pret), paste an 8x12 graphic at (5,6) whose tile ids run 4.. with a 4-tile
-; gap per row, patch three individual tiles, and spawn object $9.
+; Scene 12 — "closing pan": lay out the framed BG (the YellowIntro_LetterboxRunningPikachu
+; pattern, inlined as in pret), paste an 8x12 graphic at (5,6) whose tile ids run 4..
+; with a 4-tile gap per row, patch three individual tiles, and spawn object $9.
 ;
 ; (BG writes use the cinematic origin, documented once at the top; the 12-col paste
 ; at col 5 stays inside the visible 20-col region.)
@@ -562,15 +567,15 @@ YellowIntroScene12:
     mov esi, wTileMap + INTRO_BG_ROW_OFF          ; GB rows 0-3 (at the BG row origin)
     mov bx, 4 * SCREEN_TILES_W                     ; ld bc, $80   (rows 0-3)
     mov al, 0x1
-    call FillMemory                                ; call Bank3E_FillMemory
+    call YellowIntro_FillMemory                    ; call YellowIntro_FillMemory
     mov esi, wTileMap + INTRO_BG_ROW_OFF + 4 * SCREEN_TILES_W  ; GB rows 4-13
     mov bx, 10 * SCREEN_TILES_W                    ; ld bc, $140
     xor al, al
-    call FillMemory
+    call YellowIntro_FillMemory
     mov esi, wTileMap + INTRO_BG_ROW_OFF + 14 * SCREEN_TILES_W ; GB rows 14-17
     mov bx, 4 * SCREEN_TILES_W                     ; ld bc, $80
     mov al, 0x1
-    call FillMemory
+    call YellowIntro_FillMemory
     ; paste 8x12 graphic at GB (col 5, row 6), tile ids 4.., skipping 4 vtiles per row
     mov esi, wTileMap + INTRO_BG_ORIGIN + 6 * SCREEN_TILES_W + 5  ; ld hl, $98c5
     mov al, 0x4                                    ; ld a, $4  (start tile)
@@ -597,7 +602,7 @@ YellowIntroScene12:
     mov al, 0x9
     call YellowIntro_SpawnAnimatedObjectAndSavePointer
     xor al, al
-    call Func_f9e9a
+    call YellowIntro_PrepareNextScenePalette
     call YellowIntro_SetTimerFor128Frames
     call YellowIntro_NextScene
     ret
@@ -614,17 +619,18 @@ YellowIntroScene13:
     call YellowIntro_NextScene
     ret
 
-; Scene 14 — "fade + reframe": run the DMG fade (YellowIntroPalSequence_f9dd6)
+; Scene 14 — "fade + reframe": run the DMG fade (YellowIntroThunderboltPalSequence)
 ; one byte per frame; when it terminates, mask the objects, blank OAM, rebuild the
-; framed BG (rows 0-3 tile 1, 4-13 tile 0, 14-17 tile 1 — the Func_f9e5f layout,
-; inlined to match pret's three fills), restore the DMG palettes, spawn object $7,
-; advance, and arm a $28-frame timer for the next scene.
+; framed BG (rows 0-3 tile 1, 4-13 tile 0, 14-17 tile 1 — the
+; YellowIntro_LetterboxRunningPikachu layout, inlined to match pret's three fills),
+; restore the DMG palettes, spawn object $7, advance, and arm a $28-frame timer
+; for the next scene.
 ;
 ; (BG row fills use the cinematic origin, documented once at the top. The
 ; hAutoBGTransferEnabled toggle is written faithfully though inert — nothing in the
 ; port reads the byte, do_bg_transfer is retired — matching every other port caller.)
 YellowIntroScene14:
-    mov edx, YellowIntroPalSequence_f9dd6          ; ld de, ...
+    mov edx, YellowIntroThunderboltPalSequence     ; ld de, ...
     call YellowIntro_LoadDMGPalAndIncrementCounter
     jc .expired                                    ; jr c, .expired
     mov [ebp + IO_BGP], al                         ; ldh [rBGP], a
@@ -641,15 +647,15 @@ YellowIntroScene14:
     mov esi, wTileMap + INTRO_BG_ROW_OFF          ; GB rows 0-3 (at the BG row origin)
     mov bx, 4 * SCREEN_TILES_W                     ; ld bc, SCREEN_WIDTH * 4
     mov al, 0x1
-    call FillMemory                                ; call Bank3E_FillMemory
+    call YellowIntro_FillMemory                    ; call YellowIntro_FillMemory
     mov esi, wTileMap + INTRO_BG_ROW_OFF + 4 * SCREEN_TILES_W  ; GB rows 4-13
     mov bx, 10 * SCREEN_TILES_W                    ; ld bc, SCREEN_WIDTH * 10
     xor al, al
-    call FillMemory
+    call YellowIntro_FillMemory
     mov esi, wTileMap + INTRO_BG_ROW_OFF + 14 * SCREEN_TILES_W ; GB rows 14-17
     mov bx, 4 * SCREEN_TILES_W                     ; ld bc, SCREEN_WIDTH * 4
     mov al, 0x1
-    call FillMemory
+    call YellowIntro_FillMemory
     mov byte [ebp + hAutoBGTransferEnabled], 1      ; ld a,$1 / ldh [hAutoBGTransferEnabled],a (inert, pret fidelity)
     call DelayFrame
     call DelayFrame
@@ -714,14 +720,14 @@ YellowIntroScene2:
     mov esi, wTileMap                             ; ld hl, vBGMap0
     mov bx, SCREEN_AREA                            ; ld bc, $400  (clear whole map)
     xor al, al
-    call FillMemory                                ; call Bank3E_FillMemory
+    call YellowIntro_FillMemory                    ; call YellowIntro_FillMemory
     call YellowIntroScene2_PlaceGraphic
     mov dh, 0x58                                   ; lb de, $58, $b8  (overloaded)
     mov dl, 0xb8
     mov al, 0x4                                    ; ld a, $4  (overloaded)
     call LoadYellowIntroFlyingSpeedBars
     mov al, 0x1
-    call Func_f9e9a
+    call YellowIntro_PrepareNextScenePalette
     call YellowIntro_SetTimerFor128Frames
     call YellowIntro_NextScene
     ret
@@ -779,27 +785,28 @@ YellowIntroScene3:
     ret
 
 ; ---------------------------------------------------------------------------
-; Func_fa06e — index a word-pointer table (ESI/HL) by AL and return the entry.
-; pret's only caller is the scene dispatcher Func_f98fc, whose table
-; (Jumptable_f9906) is a flat 32-bit code-address table in the port.
+; GetIntroCutsceneJumptableEntry — index a word-pointer table (ESI/HL) by AL
+; and return the entry. pret's only caller is DoIntroCutscene, whose table
+; (IntroCutsceneJumptable) is a flat 32-bit code-address table in the port.
 ;
-; DEVIATION{class=data-model; pret=engine/movie/intro_yellow.asm:Func_fa06e; behavior=indexes the table at a x4 stride and returns a 32-bit flat entry instead of pret's 2-byte GB pointer at a x2 stride; evidence=its sole caller dispatches the Yellow-intro scene jumptable whose entries are native x86 code addresses (flat link-time labels), same rationale as the animated-object jumptable; lifetime=permanent — intrinsic to running GB code as native x86}
+; DEVIATION{class=data-model; pret=engine/movie/intro_yellow.asm:GetIntroCutsceneJumptableEntry; behavior=indexes the table at a x4 stride and returns a 32-bit flat entry instead of pret's 2-byte GB pointer at a x2 stride; evidence=its sole caller dispatches the Yellow-intro scene jumptable whose entries are native x86 code addresses (flat link-time labels), same rationale as the animated-object jumptable; lifetime=permanent — intrinsic to running GB code as native x86}
 ; ---------------------------------------------------------------------------
-Func_fa06e:
+GetIntroCutsceneJumptableEntry:
     movzx eax, al                                  ; ld e,a / ld d,$0  (index)
     mov esi, [esi + eax*4]                          ; hl = table[index]  (flat, x4)
     ret
 
 ; ---------------------------------------------------------------------------
-; Func_f98fc — dispatch to the current intro scene. jmp esi follows Func_fa06e's
-; flat pointer (data-model DEVIATION annotated on Func_fa06e), mirroring pret's
-; `jp hl`. All 18 Jumptable_f9906 entries point at their real
+; DoIntroCutscene — dispatch to the current intro scene. jmp esi follows
+; GetIntroCutsceneJumptableEntry's flat pointer (data-model DEVIATION annotated
+; on GetIntroCutsceneJumptableEntry), mirroring pret's `jp hl`. All 18
+; IntroCutsceneJumptable entries point at their real
 ; YellowIntroScene0..17 handlers (the B3.2 auto-advance scaffold is gone).
 ; ---------------------------------------------------------------------------
-Func_f98fc:
+DoIntroCutscene:
     mov al, [ebp + wYellowIntroCurrentScene]       ; ld a, [wYellowIntroCurrentScene]
-    mov esi, Jumptable_f9906                        ; ld hl, Jumptable_f9906
-    call Func_fa06e                                 ; hl = Jumptable_f9906[a]
+    mov esi, IntroCutsceneJumptable                 ; ld hl, IntroCutsceneJumptable
+    call GetIntroCutsceneJumptableEntry             ; hl = IntroCutsceneJumptable[a]
     jmp esi                                          ; jp hl
 
 ; ---------------------------------------------------------------------------
@@ -854,11 +861,11 @@ InitYellowIntroGFXAndMusic:
     mov esi, wTileMap                             ; ld hl, wTileMap
     mov bx, SCREEN_AREA                            ; ld bc, SCREEN_AREA
     mov al, 0x1                                    ; ld a, $1
-    call FillMemory
+    call YellowIntro_FillMemory
     mov esi, wTileMap + INTRO_BG_ROW_OFF + 4 * SCREEN_TILES_W  ; GB rows 4-13 (clear middle at the BG row origin)
     mov bx, SCREEN_TILES_W * 10                    ; ld bc, SCREEN_WIDTH * 10
     xor al, al
-    call FillMemory
+    call YellowIntro_FillMemory
     mov byte [ebp + hAutoBGTransferEnabled], 1      ; ld a,$1 / ldh [hAutoBGTransferEnabled],a (inert, pret fidelity)
     call DelayFrame                                ; pret waits 3 frames for the (retired)
     call DelayFrame                                ; auto-transfer; kept for frame timing
@@ -921,17 +928,17 @@ PlayIntroScene:
     mov al, [ebp + hJoyPressed]                    ; ldh a, [hJoyPressed]
     test al, PAD_A | PAD_B | PAD_START               ; and PAD_A | PAD_B | PAD_START
     jnz .exit                                        ; jr nz, .go_to_title_screen
-    call Func_f98fc
+    call DoIntroCutscene
     mov byte [ebp + wCurrentAnimatedObjectOAMBufferOffset], 0  ; xor a / ld [..], a
     call RunObjectAnimations
     mov al, [ebp + wYellowIntroCurrentScene]         ; ld a, [wYellowIntroCurrentScene]
     cmp al, 0x7                                       ; cp 7
     jne .not7
-    call Func_f98a2                                   ; call z, Func_f98a2  (clobbers AL, as pret's does)
+    call AlternateSurfingPikachuSpritePalette         ; call z, AlternateSurfingPikachuSpritePalette (clobbers AL, as pret's does)
 .not7:
     cmp al, 0xb                                       ; cp $b
     jne .notb
-    call Func_f98cb                                   ; call z, Func_f98cb
+    call AlternateFlyingPikachuSpritePalette          ; call z, AlternateFlyingPikachuSpritePalette
 .notb:
     ; PORT: publish the animated-object shadow OAM, projected onto the surface
     movzx ecx, byte [ebp + wCurrentAnimatedObjectOAMBufferOffset]
@@ -993,7 +1000,7 @@ PlayIntroScene:
     mov esi, wTileMap                                ; ld hl, wTileMap
     mov bx, SCREEN_AREA                               ; ld bc, SCREEN_AREA
     xor al, al
-    call FillMemory
+    call YellowIntro_FillMemory
     call YellowIntro_BlankOAMBuffer
     mov byte [ebp + hAutoBGTransferEnabled], 1        ; ld a,$1 / ldh [hAutoBGTransferEnabled],a (inert, pret fidelity)
     call DelayFrame
@@ -1065,10 +1072,11 @@ YellowIntroScene15:
     call YellowIntro_NextScene
     ; fall through into YellowIntroScene16 (faithful to pret's missing ret)
 
-; Scene 16 — "fade to white": step the DMG BGP/OBP0 through YellowIntroPal-
-; Sequence_f9e0a one byte per frame until it terminates (0xff), then advance.
+; Scene 16 — "fade to white": step the DMG BGP/OBP0 through
+; YellowIntroFadeToWhitePalSequence one byte per frame until it terminates
+; (0xff), then advance.
 YellowIntroScene16:
-    mov edx, YellowIntroPalSequence_f9e0a          ; ld de, ...  (flat)
+    mov edx, YellowIntroFadeToWhitePalSequence     ; ld de, ...  (flat)
     call YellowIntro_LoadDMGPalAndIncrementCounter
     jc .expired                                    ; jr c, .expired
     mov [ebp + IO_OBP0], al                        ; ldh [rOBP0], a
@@ -1099,31 +1107,32 @@ YellowIntro_BlankPalsDelay2AndDisableLCD:
     ret
 
 ; ---------------------------------------------------------------------------
-; Func_f9e5f — lay out the BG for the framed scenes: GB rows 0-3 tile $1, rows 4-13
-; tile $0, rows 14-17 tile $1. Authored at the cinematic BG origin (see INTRO_BG_*
-; at the top of this file) like every scene here — no per-scene projection note.
+; YellowIntro_LetterboxRunningPikachu — lay out the BG for the framed scenes:
+; GB rows 0-3 tile $1, rows 4-13 tile $0, rows 14-17 tile $1. Authored at the
+; cinematic BG origin (see INTRO_BG_* at the top of this file) like every scene
+; here — no per-scene projection note.
 ; ---------------------------------------------------------------------------
-Func_f9e5f:
+YellowIntro_LetterboxRunningPikachu:
     mov esi, wTileMap + INTRO_BG_ROW_OFF          ; GB rows 0-3 -> surface rows 0-3
     mov bx, 4 * SCREEN_TILES_W                      ; 4 rows x 40 (full-width covers visible cols 10-29)
     mov al, 0x1
-    call FillMemory
+    call YellowIntro_FillMemory
     mov esi, wTileMap + INTRO_BG_ROW_OFF + 4 * SCREEN_TILES_W  ; GB rows 4-13
     mov bx, 10 * SCREEN_TILES_W                     ; 10 rows x 40
     xor al, al
-    call FillMemory
+    call YellowIntro_FillMemory
     mov esi, wTileMap + INTRO_BG_ROW_OFF + 14 * SCREEN_TILES_W ; GB rows 14-17
     mov bx, 4 * SCREEN_TILES_W                      ; 4 rows x 40
     mov al, 0x1
-    call FillMemory
+    call YellowIntro_FillMemory
     ret
 
 ; ---------------------------------------------------------------------------
-; Func_f9e9a — per-scene reset: scroll/window to 0/0/$90, LCDC on, DMG palettes
-; ($e4/$e4/$e0), CGB palettes applied. In: AL = palette variant (CGB-only).
-;
+; YellowIntro_PrepareNextScenePalette — per-scene reset: scroll/window to
+; 0/0/$90, LCDC on, DMG palettes ($e4/$e4/$e0), CGB palettes applied.
+; In: AL = palette variant (CGB-only).
 ; ---------------------------------------------------------------------------
-Func_f9e9a:
+YellowIntro_PrepareNextScenePalette:
     mov dl, al                                      ; ld e, a — palette variant
     call YellowIntroPaletteAction                   ; callfar YellowIntroPaletteAction
     xor al, al
@@ -1151,8 +1160,35 @@ YellowIntro_BlankTileMap:
     mov esi, wTileMap                              ; ld hl, wTileMap
     mov bx, SCREEN_AREA                             ; ld bc, SCREEN_AREA
     mov al, 0x7f                                    ; ld a, $7f
-    call FillMemory
+    call YellowIntro_FillMemory
     ret
+
+; ---------------------------------------------------------------------------
+; YellowIntro_CopyData — copy BX bytes from flat src ESI to GB dst [ebp+EDI].
+; pret: engine/movie/intro_yellow.asm:YellowIntro_CopyData (HL->DE, BC bytes).
+; DEVIATION{class=data-model; pret=engine/movie/intro_yellow.asm:YellowIntro_CopyData; behavior=source pointer ESI is flat program-image data while destination EDI is EBP-relative GB space; evidence=its sole caller YellowIntro_Copy8BitSineWave copies the flat YellowIntroSineWave8 table into wLYOverridesBuffer; lifetime=permanent flat-memory model}
+; In: ESI = flat source ptr, EDI = GB dest offset, BX = 16-bit byte count.
+; Out: ESI/EDI advanced by BX, BX = 0, AL clobbered.
+; ---------------------------------------------------------------------------
+YellowIntro_CopyData:
+.loop:
+    mov al, [esi]
+    inc esi
+    mov [ebp + edi], al
+    inc edi
+    dec bx
+    jnz .loop
+    ret
+
+; ---------------------------------------------------------------------------
+; YellowIntro_FillMemory — fill BX bytes at [ebp+ESI] with AL, preserving EDX.
+; pret: engine/movie/intro_yellow.asm:YellowIntro_FillMemory.
+; DEVIATION{class=data-model; pret=engine/movie/intro_yellow.asm:YellowIntro_FillMemory; behavior=tail-jumps to home FillMemory instead of duplicating the byte-fill loop (leaves ESI/BX unchanged and treats BX=0 as a no-op rather than 65536); evidence=FillMemory in src/home/copy2.asm shares the exact ESI=dest BX=count AL=value contract and preserves EDX, and every caller in intro_yellow.asm reloads ESI/BX or returns and passes a non-zero count; lifetime=permanent flat-memory model}
+; In: ESI = GB dest offset, BX = 16-bit byte count, AL = fill value.
+; Out: EDX (and ESI/EBX/EAX) preserved.
+; ---------------------------------------------------------------------------
+YellowIntro_FillMemory:
+    jmp FillMemory
 
 ; ---------------------------------------------------------------------------
 ; YellowIntro_BlankOAMBuffer — zero the shadow OAM.
@@ -1161,7 +1197,7 @@ YellowIntro_BlankOAMBuffer:
     mov esi, wShadowOAM                           ; ld hl, wShadowOAM
     mov bx, W_SHADOW_OAM_SIZE                       ; ld bc, wShadowOAMEnd - wShadowOAM
     xor al, al
-    call FillMemory
+    call YellowIntro_FillMemory
     ret
 
 ; ---------------------------------------------------------------------------
@@ -1180,18 +1216,16 @@ YellowIntro_BlankPalettes:
 ; ---------------------------------------------------------------------------
 ; YellowIntro_Copy8BitSineWave — fill wLYOverridesBuffer (0x100 bytes) with the
 ; amp-4 sine wave repeated 8 times (scene 6's surfing wobble source).
-;
-; DEVIATION{class=data-model; pret=engine/movie/intro_yellow.asm:YellowIntro_Copy8BitSineWave; behavior=the Bank3E_CopyData loop becomes an inline flat->GB rep movsb; evidence=the .SineWave source is flat program-image data while the port CopyData is EBP-relative on both ends, same as the splash OAM-table copies; lifetime=permanent flat-memory model}
 ; NOTE: the port does not emulate per-scanline LY overrides, so this buffer is
 ; written faithfully but never consumed (the wobble is inert).
 ; ---------------------------------------------------------------------------
 YellowIntro_Copy8BitSineWave:
-    lea edi, [ebp + wLYOverridesBuffer]          ; ld de, wLYOverridesBuffer (dest)
+    mov edi, wLYOverridesBuffer                     ; ld de, wLYOverridesBuffer (dest)
     mov dl, 8                                       ; ld a, $8  (repeat count)
 .loop:
     mov esi, YellowIntroSineWave8                   ; ld hl, .SineWave (flat source)
-    mov ecx, YellowIntroSineWave8End - YellowIntroSineWave8
-    rep movsb                                       ; call Bank3E_CopyData (flat -> GB)
+    mov bx, YellowIntroSineWave8End - YellowIntroSineWave8
+    call YellowIntro_CopyData                       ; call YellowIntro_CopyData (flat -> GB)
     dec dl                                          ; dec a
     jnz .loop                                       ; jr nz, .loop
     ret
@@ -1225,15 +1259,15 @@ LoadYellowIntroFlyingSpeedBars:
     ret
 
 ; ---------------------------------------------------------------------------
-; Func_fa007 — no-op object callback.
+; YellowIntroAnimatedObjectFn_DoNothing — no-op object callback.
 ; ---------------------------------------------------------------------------
-Func_fa007:
+YellowIntroAnimatedObjectFn_DoNothing:
     ret
 
 ; ---------------------------------------------------------------------------
-; Func_fa008 — slide XCoord left toward 0x58, then stop.
+; YellowIntroAnimatedObjectFn_MoveLeft — slide XCoord left toward 0x58, then stop.
 ; ---------------------------------------------------------------------------
-Func_fa008:
+YellowIntroAnimatedObjectFn_MoveLeft:
     lea esi, [ebx + 4]              ; ld hl,$4/add hl,bc  (XCoord)
     mov al, [ebp + esi]            ; ld a, [hl]
     cmp al, 0x58                   ; cp $58
@@ -1244,10 +1278,11 @@ Func_fa008:
     ret
 
 ; ---------------------------------------------------------------------------
-; Func_fa014 — slide XCoord right toward 0x58 and YCoord tracks it (A carries
-; from the X update into the Y compare, exactly as pret does).
+; YellowIntroAnimatedObjectFn_MoveRightAndDown — slide XCoord right toward 0x58
+; and YCoord tracks it (A carries from the X update into the Y compare, exactly
+; as pret does).
 ; ---------------------------------------------------------------------------
-Func_fa014:
+YellowIntroAnimatedObjectFn_MoveRightAndDown:
     lea esi, [ebx + 4]             ; XCoord
     mov al, [ebp + esi]
     cmp al, 0x58                   ; cp $58
@@ -1264,11 +1299,12 @@ Func_fa014:
     ret
 
 ; ---------------------------------------------------------------------------
-; Func_fa02b — dispatch on FieldB through the sub-jumptable.
+; YellowIntroAnimatedObjectFn_MoveUpThenBob — dispatch on FieldB through the
+; sub-jumptable.
 ;
-; DEVIATION{class=data-model; pret=engine/movie/intro_yellow.asm:Func_fa02b; behavior=the FieldB sub-jumptable Jumptable_fa03b holds 32-bit flat x86 code addresses read at a x4 stride instead of pret's 2-byte GB addresses at a x2 stride; evidence=the jumptable targets are native x86 routines whose addresses are link-time flat labels, same rationale as ExecuteCurrentAnimatedObjectCallback; lifetime=permanent — intrinsic to running GB code as native x86}
+; DEVIATION{class=data-model; pret=engine/movie/intro_yellow.asm:YellowIntroAnimatedObjectFn_MoveUpThenBob; behavior=the FieldB sub-jumptable Jumptable_fa03b holds 32-bit flat x86 code addresses read at a x4 stride instead of pret's 2-byte GB addresses at a x2 stride; evidence=the jumptable targets are native x86 routines whose addresses are link-time flat labels, same rationale as ExecuteCurrentAnimatedObjectCallback; lifetime=permanent — intrinsic to running GB code as native x86}
 ; ---------------------------------------------------------------------------
-Func_fa02b:
+YellowIntroAnimatedObjectFn_MoveUpThenBob:
     movzx edx, byte [ebp + ebx + 0x0b]     ; ld hl,$b/add hl,bc/ld e,[hl]/ld d,$0  (FieldB)
     mov esi, [Jumptable_fa03b + edx*4]     ; flat callback address (table + 4*FieldB)
     jmp esi                                ; jp hl
@@ -1297,14 +1333,14 @@ Func_fa051:
     mov al, [ebp + esi]           ; ld a, [hl]
     inc byte [ebp + esi]           ; inc [hl]  (FieldC++)
     mov dh, 0x8                    ; ld d, $8  (amplitude)
-    call Func_fa079               ; AL = amplitude-scaled sine(FieldC)
+    call Intro_Sine               ; AL = amplitude-scaled sine(FieldC)
     mov [ebp + ebx + 7], al        ; ld hl,$7/add hl,bc/ld [hl],a  (YOffset)
     ret
 
 ; ---------------------------------------------------------------------------
-; Func_fa062 — XCoord += FieldB.
+; YellowIntroAnimatedObjectFn_ChangeXCoord — XCoord += FieldB.
 ; ---------------------------------------------------------------------------
-Func_fa062:
+YellowIntroAnimatedObjectFn_ChangeXCoord:
     mov al, [ebp + ebx + 0x0b]     ; ld hl,$b/add hl,bc/ld a,[hl]  (FieldB)
     lea esi, [ebx + 4]             ; ld hl,$4/add hl,bc  (XCoord)
     add al, [ebp + esi]            ; add [hl]
@@ -1312,17 +1348,17 @@ Func_fa062:
     ret
 
 ; ---------------------------------------------------------------------------
-; Func_fa077 — cosine entry: phase += 0x10, then sine.
+; Intro_Cosine — cosine entry: phase += 0x10, then sine.
 ; ---------------------------------------------------------------------------
-Func_fa077:                        ; cosine
+Intro_Cosine:                      ; cosine
     add al, 0x10                   ; add $10
-    ; fall through into Func_fa079
+    ; fall through into Intro_Sine
 
 ; ---------------------------------------------------------------------------
-; Func_fa079 — sine(AL) scaled by amplitude DH. Out: AL = signed result.
+; Intro_Sine — sine(AL) scaled by amplitude DH. Out: AL = signed result.
 ; Phases 0x00-0x1f are the positive half; 0x20-0x3f are negated.
 ; ---------------------------------------------------------------------------
-Func_fa079:
+Intro_Sine:
     and al, 0x3f                   ; and $3f
     cmp al, 0x20                   ; cp $20
     jae .asm_fa084                 ; jr nc
@@ -1364,7 +1400,7 @@ Func_fa08e:
 
 section .data
 
-; Sub-jumptable for Func_fa02b — flat code addresses (see the DEVIATION above).
+; Sub-jumptable for YellowIntroAnimatedObjectFn_MoveUpThenBob — flat code addresses (see the DEVIATION above).
 Jumptable_fa03b:
     dd Func_fa03f
     dd Func_fa051
@@ -1395,12 +1431,12 @@ times (W_INTRO_SPAWN_DATA_SIZE - (YellowIntro_AnimatedObjectSpawnStateDataEnd - 
 ; The animated-object callback jumptable — flat 32-bit code addresses, consumed
 ; by ExecuteCurrentAnimatedObjectCallback (data-model DEVIATION annotated there).
 YellowIntro_AnimatedObjectJumptable:
-    dd Func_fa007
-    dd Func_fa007
-    dd Func_fa008
-    dd Func_fa014
-    dd Func_fa02b
-    dd Func_fa062
+    dd YellowIntroAnimatedObjectFn_DoNothing
+    dd YellowIntroAnimatedObjectFn_DoNothing
+    dd YellowIntroAnimatedObjectFn_MoveLeft
+    dd YellowIntroAnimatedObjectFn_MoveRightAndDown
+    dd YellowIntroAnimatedObjectFn_MoveUpThenBob
+    dd YellowIntroAnimatedObjectFn_ChangeXCoord
 
 ; Unkn_fa0aa — pret `sine_table 32` (macros/data.asm: dw sin(x * 0.5 / 32)).
 ;
@@ -1429,7 +1465,7 @@ Unkn_fa0aa:
 ; Scene dispatch table (flat 32-bit code addresses, indexed by
 ; wYellowIntroCurrentScene). Unported scenes point at YellowIntro_NextScene
 ; (auto-advance scaffold) — repoint each as its scene lands (B3.2d).
-Jumptable_f9906:
+IntroCutsceneJumptable:
     dd YellowIntroScene0
     dd YellowIntroScene1
     dd YellowIntroScene2
@@ -1451,8 +1487,8 @@ Jumptable_f9906:
 
 ; DMG-palette fade sequences (one byte per frame, 0xff terminates). Flat data,
 ; read by YellowIntro_LoadDMGPalAndIncrementCounter.
-global YellowIntroPalSequence_f9dd6, YellowIntroPalSequence_f9e0a
-YellowIntroPalSequence_f9dd6:
+global YellowIntroThunderboltPalSequence, YellowIntroFadeToWhitePalSequence
+YellowIntroThunderboltPalSequence:
     db 0xe4, 0xc0, 0xc0, 0xe4
     db 0xe4, 0xc0, 0xc0, 0xe4
     db 0xe4, 0xc0, 0xc0, 0xe4
@@ -1466,7 +1502,7 @@ YellowIntroPalSequence_f9dd6:
     db 0xe4, 0xc0, 0xc0, 0xe4
     db 0xe4, 0xc0, 0xc0, 0xe4
     db 0xe4, 0xc0, 0xc0, 0xff
-YellowIntroPalSequence_f9e0a:
+YellowIntroFadeToWhitePalSequence:
     db 0xe4, 0x90, 0x90, 0x40
     db 0x40, 0x00, 0x00, 0xff
 
@@ -1539,7 +1575,7 @@ RunAnimObjectTest:
     mov word [ebp + wAnimatedObjectFramesDataPointer], W_INTRO_FRAMES_DATA
     mov word [ebp + wAnimatedObjectOAMDataPointer], W_INTRO_OAM_DATA
     mov dword [ebp + wAnimatedObjectJumptablePointer], YellowIntro_AnimatedObjectJumptable
-    ; spawn object 4 → frameset 4 (36-OBJ block), animseq 2 = Func_fa008, which
+    ; spawn object 4 → frameset 4 (36-OBJ block), animseq 2 = YellowIntroAnimatedObjectFn_MoveLeft, which
     ; slides XCoord left toward 0x58. Dumping early vs late shows it move left —
     ; a real callback exercised end-to-end (B3.1).
     mov al, 4                                       ; spawn-state index → frameset 4, animseq 2

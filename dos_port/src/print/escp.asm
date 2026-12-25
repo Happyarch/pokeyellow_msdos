@@ -347,7 +347,7 @@ Escp_PrintPage:
     push edi
     push ebp
 
-    mov [esp + 8], edx                   ; save plane ID in stack
+    mov [esp + 12], edx                  ; save plane ID in saved EDX slot
 
     ; Clear pass buffer
     lea edi, [g_escp_pass_buf]
@@ -373,7 +373,7 @@ Escp_PrintPage:
     push ecx
     push edx
     push ebx
-    mov edx, [esp + 20]                  ; retrieve plane ID
+    mov edx, [esp + 28]                  ; retrieve plane ID
     call .GetPixelColorLevel             ; EAX = dither level (0..3) for this plane
     pop ebx
     pop edx
@@ -402,7 +402,7 @@ Escp_PrintPage:
     push ecx
     push edx
     push ebx
-    mov edx, [esp + 20]
+    mov edx, [esp + 28]
     call .GetPixelColorLevel
     pop ebx
     pop edx
@@ -431,7 +431,7 @@ Escp_PrintPage:
     push ecx
     push edx
     push ebx
-    mov edx, [esp + 20]
+    mov edx, [esp + 28]
     call .GetPixelColorLevel
     pop ebx
     pop edx

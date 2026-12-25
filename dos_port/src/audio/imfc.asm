@@ -544,7 +544,10 @@ imfc_seq_tick:
     movzx edx, byte [esi]
     and edx, 0x0F
     mov al, [esi + 2]
+    cmp edx, 8
+    jae .cc7_skip_cache
     mov [imfc_cc7_base + edx], al
+.cc7_skip_cache:
     call imfc_scale_vol
     mov bh, al                    ; scaled volume in BH
     mov al, [esi]

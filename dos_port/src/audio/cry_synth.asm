@@ -204,8 +204,21 @@ cry_synth_frame_setup:
 .noRestart:
     cmp byte [edi + CS_KEY], 0
     jz .next
+    test ebx, ebx
+    jnz .noSweepSync
+    mov al, [ebp + rAUD1SWEEP]
+    cmp al, [edi + CS_SWEEP]
+    je .noSweepSync
+    mov [edi + CS_SWEEP], al
+    mov word [edi + CS_SWACC], 0
+.noSweepSync:
     cmp ebx, 3
     je .fNoise
+    test ebx, ebx
+    jnz .doFreqFollow
+    test byte [edi + CS_SWEEP], 0x70
+    jnz .svc
+.doFreqFollow:
     ; Frequency follow (vibrato / pitch slides)
     mov cl, [ebp + esi + 3]
     mov ch, [ebp + esi + 4]
@@ -320,26 +333,38 @@ cry_sweep:
     add ecx, 128
     cmp ecx, eax
     jb .store
+.loop:
     sub ecx, eax
-    mov [edi + CS_SWACC], cx
+    push eax
+    push ecx
     ; f' = f +/- (f >> n)
     movzx eax, word [edi + CS_FREQ]
     mov edx, eax
     mov cl, [edi + CS_SWEEP]
     and cl, 7
+    jz .noFreqChange
     shr eax, cl
     test byte [edi + CS_SWEEP], 8
     jnz .down
     add edx, eax
     cmp edx, 2048
-    jb .apply
+    jb .stepOk
+    pop ecx
+    pop eax
+    mov word [edi + CS_SWACC], 0
     jmp cry_keyoff                ; 11-bit overflow silences channel
 .down:
     sub edx, eax
-    jns .apply
+    jns .stepOk
     xor edx, edx
-.apply:
+.stepOk:
     mov [edi + CS_FREQ], dx
+.noFreqChange:
+    pop ecx
+    pop eax
+    cmp ecx, eax
+    jae .loop
+    mov [edi + CS_SWACC], cx
     ret
 .store:
     mov [edi + CS_SWACC], cx

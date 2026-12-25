@@ -189,6 +189,8 @@ def parse_headers(text: str, events: dict):
                 sys.exit(f"gen_trainer_headers: {table_label}: unknown event {event_name!r}")
             ev = events[event_name]
             view = int(view_s, 0)
+            if (ev - cur_bit) % 8 != 0:
+                sys.exit(f"gen_trainer_headers: {table_label}: misaligned event {event_name!r} ({ev}) vs cur_bit ({cur_bit})")
             flag_ptr = WEVENTFLAGS + (ev - cur_bit) // 8
             entries.append({
                 "label": cur_label or f"{table_label}Entry{len(entries)}",

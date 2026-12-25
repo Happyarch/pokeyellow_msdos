@@ -174,7 +174,7 @@ PrintPokedexEntry:
     xor al, al
     mov [ebp + wPrinterConnectionOpen], al
     mov [ebp + wPrinterOpcode], al
-    mov cl, 0x0C
+    mov bl, 0x0C
     call DelayFrames
     call SaveScreenTilesToBuffer1
     xor al, al
@@ -315,7 +315,7 @@ PrintDiploma:
     xor al, al
     mov [ebp + wPrinterConnectionOpen], al
     mov [ebp + wPrinterOpcode], al
-    mov cl, 0x0C
+    mov bl, 0x0C
     call DelayFrames
     call SaveScreenTilesToBuffer1
     xor al, al
@@ -397,7 +397,7 @@ PrintPCBox:
     xor al, al
     mov [ebp + wPrinterConnectionOpen], al
     mov [ebp + wPrinterOpcode], al
-    mov cl, 12
+    mov bl, 12
     call DelayFrames
     xor al, al
     mov [ebp + hAutoBGTransferEnabled], al
@@ -411,7 +411,7 @@ PrintPCBox:
     xor al, al
     mov [ebp + wPrinterConnectionOpen], al
     mov [ebp + wPrinterOpcode], al
-    mov cl, 12
+    mov bl, 12
     call DelayFrames
     xor al, al
     mov [ebp + hAutoBGTransferEnabled], al
@@ -425,7 +425,7 @@ PrintPCBox:
     xor al, al
     mov [ebp + wPrinterConnectionOpen], al
     mov [ebp + wPrinterOpcode], al
-    mov cl, 12
+    mov bl, 12
     call DelayFrames
     xor al, al
     mov [ebp + hAutoBGTransferEnabled], al
@@ -639,7 +639,8 @@ Printer_PlayPrinterMusic:
     mov al, [ebp + wAudioROMBank]
     mov [ebp + wAudioSavedROMBank], al
     mov byte [ebp + wAudioROMBank], BANK_AUDIO_4
-    mov byte [ebp + wNewSoundID], MUSIC_GB_PRINTER
+    mov al, MUSIC_GB_PRINTER
+    mov [ebp + wNewSoundID], al
     call PlaySound
     ret
 
@@ -940,7 +941,7 @@ PrintPCBox_DrawPage1:
     push esi
     mov bh, 0
     mov bl, 20
-    mov al, ' '
+    mov al, 0x7F
     call FillMemory
     pop esi
     add esi, SCREEN_WIDTH
@@ -966,13 +967,13 @@ PrintPCBox_DrawPage1:
     cmp al, 9
     jb .less_than_9
     sub al, 9
-    mov byte [ebp + esi], '1'
+    mov byte [ebp + esi], 0xF7           ; '1'
     inc esi
-    add al, '0'
+    add al, 0xF6                         ; '0'
     jmp .placed_box_number
 
 .less_than_9:
-    add al, '1'
+    add al, 0xF7                         ; '1'
 .placed_box_number:
     mov [ebp + esi], al
     hlcoord 14, 12                       ; PROJ — pret hlcoord 4, 9 -> (4+10, 9+3)
@@ -1035,7 +1036,7 @@ PrintPCBox_DrawPage4:
     push esi
     mov bh, 0
     mov bl, 20
-    mov al, ' '
+    mov al, 0x7F
     call FillMemory
     pop esi
     add esi, SCREEN_WIDTH
@@ -1071,7 +1072,7 @@ PrintPCBox_PlaceBoxMonInfo:
     push esi
     mov bh, 0
     mov bl, 12
-    mov al, ' '
+    mov al, 0x7F
     call FillMemory
     pop esi
 
@@ -1079,7 +1080,7 @@ PrintPCBox_PlaceBoxMonInfo:
     add esi, SCREEN_WIDTH
     mov bh, 0
     mov bl, 12
-    mov al, ' '
+    mov al, 0x7F
     call FillMemory
     pop esi
 
@@ -1099,7 +1100,7 @@ PrintPCBox_PlaceBoxMonInfo:
     mov eax, edx
     pop esi
     add esi, SCREEN_WIDTH + 1
-    mov byte [ebp + esi], ' '            ; blank tile instead of "/"
+    mov byte [ebp + esi], 0x7F           ; blank tile instead of "/"
     inc esi
     call PlaceString
 

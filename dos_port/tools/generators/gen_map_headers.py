@@ -489,7 +489,7 @@ def to_snake(pascal: str) -> str:
 
 def const_to_pascal(const: str) -> str:
     """CONST_NAME → PascalCase.  REDS_HOUSE_1F → RedsHouse1F"""
-    return "".join(w.capitalize() for w in const.split("_"))
+    return map_expansion._pascal(const)
 
 
 def parse_map_constants(expand=True):
@@ -552,7 +552,7 @@ def strip_debug_blocks(text: str) -> str:
         elif stripped == "ENDC":
             if depth > 0:
                 depth -= 1
-            if debug_depth is not None and depth < debug_depth:
+            if debug_depth is not None and depth <= debug_depth:
                 debug_depth = None
             continue
         if debug_depth is None:

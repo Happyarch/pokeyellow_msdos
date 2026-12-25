@@ -414,27 +414,38 @@ tandy_sweep:
     add ecx, 128
     cmp ecx, eax
     jb .store
+.loop:
     sub ecx, eax
-    mov [edi + TS_SWACC], cx
+    push eax
+    push ecx
     ; f' = f +/- (f >> n)
     movzx eax, word [edi + TS_FREQ]
     mov edx, eax
     mov cl, [edi + TS_SWEEP]
     and cl, 7
-    jz .done
+    jz .noFreqChange
     shr eax, cl
     test byte [edi + TS_SWEEP], 8
     jnz .down
     add edx, eax
     cmp edx, 2048
-    jb .apply
+    jb .stepOk
+    pop ecx
+    pop eax
+    mov word [edi + TS_SWACC], 0
     jmp tandy_keyoff              ; overflow silences the channel (GB rule)
 .down:
     sub edx, eax
-    jns .apply
+    jns .stepOk
     xor edx, edx
-.apply:
+.stepOk:
     mov [edi + TS_FREQ], dx
+.noFreqChange:
+    pop ecx
+    pop eax
+    cmp ecx, eax
+    jae .loop
+    mov [edi + TS_SWACC], cx
     jmp tandy_setfreq
 .store:
     mov [edi + TS_SWACC], cx

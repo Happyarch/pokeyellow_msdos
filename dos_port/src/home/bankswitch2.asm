@@ -124,11 +124,8 @@ OpenSRAM:
 ;      untouched, exactly as pret leaves rRAMB alone here. AL/flags preserved.
 ; ---------------------------------------------------------------------------
 CloseSRAM:
-    push eax                              ; push af
-    xor al, al
-    mov [g_sram_bmode], al                ; ld a,0 / ld [rBMODE],a
-    mov [g_sram_ramg], al                 ; ld [rRAMG],a  (RAMG_SRAM_DISABLE == 0)
-    pop eax                               ; pop af
+    mov byte [g_sram_bmode], 0           ; ld a,0 / ld [rBMODE],a (preserves AL & flags)
+    mov byte [g_sram_ramg], 0            ; ld [rRAMG],a  (RAMG_SRAM_DISABLE == 0)
     ret
 
 ; ---------------------------------------------------------------------------

@@ -328,7 +328,9 @@ RedrawRowOrColumn:
 AutoBgMapTransfer:
     mov al, [ebp + hAutoBGTransferEnabled]
     test al, al
-    jz .done                            ; ret z
+    jnz .enabled
+    ret                                 ; ret z
+.enabled:
     mov al, [ebp + hAutoBGTransferPortion]
     test al, al
     jz .transferTopThird
@@ -358,8 +360,6 @@ AutoBgMapTransfer:
     mov bl, GB_SCREEN_HEIGHT / 3                ; ld b, SCREEN_HEIGHT / 3
     add esi, ebp                                ; ESI = flat source (pret: ld sp, hl)
     ; fall through into TransferBgRows, exactly as pret does
-.done:
-    ret
 
 ; ═══════════════════════════════════════════════════════════════════════════
 ; TransferBgRows — pret home/vcopy.asm:171. Copy BL rows of GB_BG_ROW_TILES(20)

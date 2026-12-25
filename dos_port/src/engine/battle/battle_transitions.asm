@@ -100,6 +100,11 @@ BattleTransitions:
 ; Regenerated 40×25 arc tables + HALF_CIRCLE_STEPS / BT_ARC_ENTRY_SIZE /
 ; CIRCLE_LEFT / CIRCLE_RIGHT (Tier-1 data; replaces pret's hand-drawn
 ; BattleTransition_CircleData1-5 / HalfCircle1-2 20×18 tables).
+; DEVIATION{class=projection; pret=engine/battle/battle_transitions.asm:BattleTransition_CircleData1; behavior=replaced by generated 40x25 BattleTransition_ArcData0-19 tables in assets/battle_transition_arcs.inc; evidence=pret CircleData1-5 encode 20x18 hand-drawn wedges whereas the port renders a 40x25 canvas via tools/generators/gen_battle_transition_arcs.py with an embedded Sub3 emulator self-check covering 1000/1000 cells; lifetime=permanent, 40x25 geometry}
+; DEVIATION{class=projection; pret=engine/battle/battle_transitions.asm:BattleTransition_CircleData2; behavior=replaced by generated 40x25 BattleTransition_ArcData0-19 tables in assets/battle_transition_arcs.inc; evidence=same 40x25 regeneration and Sub3 self-check as BattleTransition_CircleData1; lifetime=permanent, 40x25 geometry}
+; DEVIATION{class=projection; pret=engine/battle/battle_transitions.asm:BattleTransition_CircleData3; behavior=replaced by generated 40x25 BattleTransition_ArcData0-19 tables in assets/battle_transition_arcs.inc; evidence=same 40x25 regeneration and Sub3 self-check as BattleTransition_CircleData1; lifetime=permanent, 40x25 geometry}
+; DEVIATION{class=projection; pret=engine/battle/battle_transitions.asm:BattleTransition_CircleData4; behavior=replaced by generated 40x25 BattleTransition_ArcData0-19 tables in assets/battle_transition_arcs.inc; evidence=same 40x25 regeneration and Sub3 self-check as BattleTransition_CircleData1; lifetime=permanent, 40x25 geometry}
+; DEVIATION{class=projection; pret=engine/battle/battle_transitions.asm:BattleTransition_CircleData5; behavior=replaced by generated 40x25 BattleTransition_ArcData0-19 tables in assets/battle_transition_arcs.inc; evidence=same 40x25 regeneration and Sub3 self-check as BattleTransition_CircleData1; lifetime=permanent, 40x25 geometry}
 %include "assets/battle_transition_arcs.inc"
 
 BattleTransitionTile: incbin "../gfx/overworld/battle_transition.2bpp"

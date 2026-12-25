@@ -481,14 +481,14 @@ LoadOverworldPikachuFrontpicPalettes:
 ; pret writes the override into wCGBBasePalPointers + 2 — the BASE palette table
 ; that feeds BOTH planes — and only then calls TransferCurBGPData with a = 1. The
 ; BG-only step is momentary: YellowIntroPaletteAction's SOLE caller is
-; intro_yellow.asm:Func_f9e9a, which unconditionally calls UpdateCGBPal_OBP0 and
+; intro_yellow.asm:YellowIntro_PrepareNextScenePalette, which unconditionally calls UpdateCGBPal_OBP0 and
 ; UpdateCGBPal_OBP1 a few instructions later, and _UpdateCGBPal_OBP
 ; (engine/gfx/palettes.asm:991) rebuilds ALL FOUR OBJ palettes by re-reading
 ; wCGBBasePalPointers. So PAL_MEWMON lands in OBJ palette 1 too.
 ;
 ; That is exactly what the cheeks need: PAL_PIKACHUS_BEACH has NO red at all
 ; (white, yellow, blue, black), while PAL_MEWMON's colour 2 IS red. The surfing
-; hook Func_f98a2 and the flying/balloon hook Func_f98cb OR $1 into the cheek
+; hook AlternateSurfingPikachuSpritePalette and the flying/balloon hook AlternateFlyingPikachuSpritePalette OR $1 into the cheek
 ; sprites' OAM attribute bytes, i.e. CGB OBJ palette 0 -> 1, and palette 1 is the
 ; one slot carrying red.
 ;
@@ -525,7 +525,7 @@ YellowIntroPaletteAction:
     mov edi, obj_slot_pal
     rep stosb
     ; …then slot 1 takes PalPacket_Generic's palette on BOTH planes, because pret
-    ; overrides the shared BASE table (wCGBBasePalPointers + 2) and Func_f9e9a's
+    ; overrides the shared BASE table (wCGBBasePalPointers + 2) and YellowIntro_PrepareNextScenePalette's
     ; UpdateCGBPal_OBP0/OBP1 immediately rebuild the OBJ palettes from it. The OBJ
     ; half is what gives the surfing and balloon Pikachu red cheeks — see the
     ; header for the full chain.

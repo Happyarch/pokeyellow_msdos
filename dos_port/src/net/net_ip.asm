@@ -1028,6 +1028,8 @@ net_ip_handle_tcp:
     shr al, 4
     movzx ecx, al
     shl ecx, 2
+    cmp ecx, TCP_HDR_LEN
+    jb .out
     cmp ecx, [tcp_rx_seg_len]
     ja .out
     mov [seg_hdr_len], ecx
@@ -1313,7 +1315,9 @@ net_ip_build_and_send:
     mov esi, ebx
     mov ecx, IP_HDR_LEN
     call net_ip_checksum_accum
+    push ebx
     call net_ip_checksum_final
+    pop ebx
     mov [ebx + 10], ah
     mov [ebx + 11], al
 
@@ -1329,7 +1333,9 @@ net_ip_build_and_send:
     mov [edi + 1], al
     add edi, 2
     mov eax, [snd_nxt]
-    bswap eax
+    xchg al, ah
+    rol eax, 16
+    xchg al, ah
     mov [edi], eax
     add edi, 4                         ; seq
     xor eax, eax
@@ -1337,7 +1343,9 @@ net_ip_build_and_send:
     jz .no_ack_field
     mov eax, [rcv_nxt]
 .no_ack_field:
-    bswap eax
+    xchg al, ah
+    rol eax, 16
+    xchg al, ah
     mov [edi], eax
     add edi, 4                         ; ack
     mov byte [edi], (TCP_HDR_LEN / 4) << 4   ; data offset=5, reserved=0
@@ -1377,6 +1385,8 @@ net_ip_build_and_send:
 ; write. Clobbers EAX/ECX/EDX/ESI/EDI; preserves EBX.
 ; ---------------------------------------------------------------------------
 net_ip_tcp_checksum:
+    push ebx
+    push edi
     sub esp, 12
     mov edi, esp
     mov esi, g_net_ip_local
@@ -1404,6 +1414,8 @@ net_ip_tcp_checksum:
 
     call net_ip_checksum_final
     add esp, 12
+    pop edi
+    pop ebx
     ret
 
 ; ---------------------------------------------------------------------------

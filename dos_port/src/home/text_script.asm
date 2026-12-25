@@ -574,6 +574,7 @@ DisplayPlayerBlackedOutText:
     mov [ebp + wSafariSteps], al
     mov [ebp + wSafariSteps + 1], al
     ResetEvent EVENT_IN_SAFARI_ZONE
+    xor al, al
     mov [ebp + wNextSafariZoneGateScript], al
     mov [ebp + wSafariZoneGateCurScript], al
 .didnotblackoutinsafari:

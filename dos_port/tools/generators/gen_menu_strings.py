@@ -422,19 +422,19 @@ LINK_NPC_FAR = [
 ]
 
 # pret's inline `db` strings, spelled exactly as pret spells them (link_menu.asm:
-# Text_f56f4..TradeCenterText). Encoded with gen_battle_text.encode — the pret
+# PokeCupRulesText..TradeCenterText). Encoded with gen_battle_text.encode — the pret
 # charmap parser, greedy longest-match — NOT gb_text.encode: these carry the "'t"
 # LIGATURE ($BE, ONE glyph in "can't") and the <PKMN> ($4A) text command, neither of
 # which gb_text.encode's single-char pass can produce (the APOS_S note above).
 LINK_STRINGS = [
-    ("Text_f56f4", ["LVs of 3<PKMN>:50-55", NEXT, "Sum of LVs:155 MAX", NEXT,
+    ("PokeCupRulesText", ["LVs of 3<PKMN>:50-55", NEXT, "Sum of LVs:155 MAX", NEXT,
                     "MEW can't attend.", TERM]),
-    ("Text_f5728", ["LVs of 3<PKMN>:15-20", NEXT, "Sum of LVs:50 MAX", NEXT,
+    ("PikaCupRulesText", ["LVs of 3<PKMN>:15-20", NEXT, "Sum of LVs:50 MAX", NEXT,
                     "MEW can't attend.", TERM]),
-    ("Text_f575b", ["3 Basic <PKMN>.LV25-30", NEXT, "Sum of LVs:80 MAX", NEXT,
+    ("PetitCupRulesText", ["3 Basic <PKMN>.LV25-30", NEXT, "Sum of LVs:80 MAX", NEXT,
                     "6’8” and 44lb MAX", TERM]),
-    ("Text_f5791", ["View", NEXT, "Rules", TERM]),
-    ("Text_f579c", ["# Cup", NEXT, "Pika Cup", NEXT, "Petit Cup", NEXT,
+    ("ColosseumMenuText", ["View", NEXT, "Rules", TERM]),
+    ("ColosseumCupsMenuText", ["# Cup", NEXT, "Pika Cup", NEXT, "Petit Cup", NEXT,
                     "CANCEL", TERM]),
     ("TradeCenterText", ["TRADE CENTER", NEXT, "COLOSSEUM", NEXT, "COLOSSEUM2",
                          NEXT, "CANCEL", TERM]),
@@ -818,7 +818,7 @@ def main() -> int:
         ]
         kout.append(f"{label}:\n" + "\n".join(rows))
     kout.append("")
-    insert_globals(kout, ['Text_f56f4', 'Text_f5728', 'Text_f575b', 'Text_f5791', 'Text_f579c', 'TradeCenterText', 'WaitingText'])
+    insert_globals(kout, ['PokeCupRulesText', 'PikaCupRulesText', 'PetitCupRulesText', 'ColosseumMenuText', 'ColosseumCupsMenuText', 'TradeCenterText', 'WaitingText'])
     kdst = ASSETS / "link_text.inc"
     kdst.write_text("\n".join(kout))
     print(f"wrote {kdst} ({len(LINK_STRINGS)} labels + {len(LINK_FAR)} far)")

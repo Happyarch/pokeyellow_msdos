@@ -170,18 +170,32 @@ static int read_file(const char *path, uint8_t **out_data, size_t *out_len)
 static int write_file_atomic(const char *path, const uint8_t *data, size_t len)
 {
     char *tmp;
-    size_t path_len;
+    const char *slash, *bslash, *base, *dot;
+    size_t dir_len, stem_len;
     FILE *f;
     size_t wrote;
 
-    path_len = strlen(path);
-    tmp = (char *)malloc(path_len + 5);   /* ".tmp" + NUL */
+    /* Build an 8.3-safe temp path in the same directory (e.g. POKEMON.TMP). */
+    slash = strrchr(path, '/');
+    bslash = strrchr(path, '\\');
+    base = slash > bslash ? slash + 1 : (bslash ? bslash + 1 : path);
+    dir_len = (size_t)(base - path);
+    dot = strrchr(base, '.');
+    stem_len = dot ? (size_t)(dot - base) : strlen(base);
+    if (stem_len == 0) stem_len = 1;
+    if (stem_len > 8) stem_len = 8;
+
+    tmp = (char *)malloc(dir_len + stem_len + 5); /* "._TP" / ".TMP" + NUL */
     if (tmp == NULL) {
         fprintf(stderr, "%s: error: out of memory writing '%s'.\n", prog, path);
         return 0;
     }
-    memcpy(tmp, path, path_len);
-    memcpy(tmp + path_len, ".tmp", 5);
+    memcpy(tmp, path, dir_len);
+    memcpy(tmp + dir_len, base, stem_len);
+    memcpy(tmp + dir_len + stem_len,
+           (dot && (strcmp(dot, ".TMP") == 0 || strcmp(dot, ".tmp") == 0))
+               ? "._TP" : ".TMP",
+           5);
 
     f = fopen(tmp, "wb");
     if (f == NULL) {
@@ -201,6 +215,9 @@ static int write_file_atomic(const char *path, const uint8_t *data, size_t len)
         free(tmp);
         return 0;
     }
+#if defined(_WIN32) || defined(__DJGPP__) || defined(__MSDOS__)
+    remove(path);
+#endif
     if (rename(tmp, path) != 0) {
         fprintf(stderr, "%s: error: cannot rename '%s' to '%s'.\n",
                 prog, tmp, path);

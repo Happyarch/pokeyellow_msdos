@@ -157,7 +157,8 @@ FoundHiddenItemText:
 ; The per-map hidden-event handler for hidden Game Corner coins.
 ; ─────────────────────────────────────────────────────────────────────────────
 HiddenCoins:
-    mov byte [ebp + wPredefBC], COIN_CASE   ; ld b, COIN_CASE (GetPredefRegisters input)
+    mov bh, COIN_CASE
+    mov [ebp + wPredefBC], bh               ; ld b, COIN_CASE (GetPredefRegisters input)
     call GetQuantityOfItemInBag             ; predef — its own body calls GetPredefRegisters
     test bh, bh
     jz .doNotPickUpCoins

@@ -207,7 +207,11 @@ innova_silence:
     ; below then cuts everything
     cmp byte [s_noise_on], 0
     jz .zero
+    push ebx
+    push edx
     call innova_noise_restore
+    pop edx
+    pop ebx
 .zero:
     ; zero $00-$18: params already zeroed, $18 last is irrelevant when all
     ; zero — one straight run (innova_write preserves regs and flags, loop
@@ -521,6 +525,10 @@ innova_setfreq:
     mov eax, INNOVA_GBFN_NUM
     xor edx, edx
     div ecx                       ; EAX = Fn, truncated
+    cmp ebx, 2
+    jne .notWave
+    shr eax, 1                    ; ch2 wave is 1 octave lower (32-nibble 1-period table)
+.notWave:
     cmp eax, 0xFFFF
     sbb ecx, ecx                  ; ECX = -1 if EAX < FFFF else 0
     and eax, ecx
@@ -591,27 +599,38 @@ innova_sweep:
     add ecx, 128
     cmp ecx, eax
     jb .store
+.loop:
     sub ecx, eax
-    mov [edi + SS_SWACC], cx
+    push eax
+    push ecx
     ; f' = f +/- (f >> n)
     movzx eax, word [edi + SS_FREQ]
     mov edx, eax
     mov cl, [edi + SS_SWEEP]
     and cl, 7
-    jz .done                      ; shift 0 -> no frequency change
+    jz .noFreqChange              ; shift 0 -> no frequency change
     shr eax, cl
     test byte [edi + SS_SWEEP], 8
     jnz .down
     add edx, eax
     cmp edx, 2048
-    jb .apply
+    jb .stepOk
+    pop ecx
+    pop eax
+    mov word [edi + SS_SWACC], 0
     jmp innova_keyoff                ; overflow silences the channel (GB rule)
 .down:
     sub edx, eax
-    jns .apply
+    jns .stepOk
     xor edx, edx
-.apply:
+.stepOk:
     mov [edi + SS_FREQ], dx
+.noFreqChange:
+    pop ecx
+    pop eax
+    cmp ecx, eax
+    jae .loop
+    mov [edi + SS_SWACC], cx
     jmp innova_setfreq
 .store:
     mov [edi + SS_SWACC], cx
@@ -888,6 +907,10 @@ innova_noise_freq:
     mov eax, INNOVA_NOISE_NUM
     xor edx, edx
     div ecx                       ; EAX = Fn, truncated
+    cmp ebx, 2
+    jne .notWave
+    shr eax, 1                    ; ch2 wave is 1 octave lower (32-nibble 1-period table)
+.notWave:
     cmp eax, 0xFFFF
     sbb ecx, ecx                  ; ECX = -1 if EAX < FFFF else 0
     and eax, ecx
@@ -960,9 +983,11 @@ innova_noise_tick:
     cmp cl, [edi + SS_LASTSUS]
     je .storeEnv
     mov [edi + SS_LASTSUS], cl
+    push eax
     mov ah, 0x14
     mov al, cl
     call innova_write                ; EAX survives (innova_write preserves all)
+    pop eax
 .storeEnv:
     mov [s_noise_acc], ax
     jmp .freq
@@ -1031,6 +1056,9 @@ innova_noise_restore:
     mov byte [s_noise_on], 0
     mov byte [s_noise_is_sfx], 0
     lea edi, [innova_state + 2*SS_SIZE]
+    mov al, [g_midi_music]
+    or al, [g_imfc_music]
+    jnz .muteWave
     cmp byte [edi + SS_KEY], 0
     jz .muteWave
     test byte [s_nr51_snap], 0x44

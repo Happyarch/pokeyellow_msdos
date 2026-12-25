@@ -558,7 +558,9 @@ ipx_rx_drain_one:
     cmp ecx, IPX_HDR_LEN
     jb .repost                       ; malformed (shorter than a bare header)
     sub ecx, IPX_HDR_LEN             ; ECX = payload length
+    push ecx
     call ipx_maybe_latch_peer        ; In: EDX = flat ptr to the datagram
+    pop ecx
     movzx eax, word [rx_stage_len]
     add eax, ecx
     cmp eax, RX_STAGE_SIZE

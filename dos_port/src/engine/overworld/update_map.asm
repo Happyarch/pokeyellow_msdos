@@ -45,6 +45,9 @@ section .text
 ; Falls through to RedrawMapView iff the block lies within the current map view.
 ; ---------------------------------------------------------------------------
 ReplaceTileBlock:
+; DEVIATION{class=banking; pret=macros/predef.asm:predef; behavior=callee saves BH/BL into wPredefBC before GetPredefRegisters instead of relying on pret's predef macro at call sites; evidence=direct script callers pass (Y, X) in BX without populating wPredefBC and the port has no predef dispatcher, matching GetQuantityOfItemInBag; lifetime=retire when PredefPointers is ported}
+    mov [ebp + wPredefBC], bh
+    mov [ebp + wPredefBC + 1], bl
     call GetPredefRegisters                    ; BH=Y, BL=X
     mov esi, wOverworldMap                    ; hl = wOverworldMap
     mov al, [ebp + wCurMapWidth]

@@ -18,8 +18,25 @@ if str(TOOLS) not in sys.path:
 from map_editor import schema  # noqa: E402
 
 
+_PASCAL_CASE_MAP: dict[str, str] | None = None
+
+
+def _build_pascal_map() -> dict[str, str]:
+    global _PASCAL_CASE_MAP
+    if _PASCAL_CASE_MAP is None:
+        m: dict[str, str] = {}
+        repo_root = TOOLS.parent.parent
+        for p in (repo_root / "maps").glob("*.blk"):
+            m[p.stem.lower()] = p.stem
+        for p in (TOOLS.parent / "assets" / "map_overrides").glob("*.json"):
+            m[p.stem.lower()] = p.stem
+        _PASCAL_CASE_MAP = m
+    return _PASCAL_CASE_MAP
+
+
 def _pascal(const: str) -> str:
-    return "".join(word.capitalize() for word in const.split("_"))
+    guess = "".join(word.capitalize() for word in const.split("_"))
+    return _build_pascal_map().get(guess.lower(), guess)
 
 
 def expanded_dims(const: str, w: int, h: int) -> tuple[int, int]:

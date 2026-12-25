@@ -1852,8 +1852,7 @@ DisableEffect:
     push esi
     call BattleRandom
     and al, 0x3
-    mov bl, al                           ; c = random move slot (0-3)
-    xor bh, bh                           ; b = 0
+    movzx ebx, al                        ; c = random move slot (0-3), zero-extended for 32-bit add
     add esi, ebx
     mov al, [ebp + esi]                  ; a = move id at that slot
     pop esi                              ; restore hl = move-list base

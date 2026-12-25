@@ -1282,7 +1282,7 @@ ItemUseMedicine:
     mov dh, [ebp + wUsedItemOnWhichPokemon]  ; ApplyHealingItem clobbered EDX
     mov al, [ebp + wPlayerMonNumber]
     cmp al, dh                          ; is this mon the active battler?
-    jne .doneHealing
+    jne .calculateHPBarCoords
     ; copy the party HP into the in-battle HP (big-endian, high byte first)
     mov al, [ebp + esi + MON_HP]
     mov [ebp + wBattleMonHP], al
@@ -1290,7 +1290,7 @@ ItemUseMedicine:
     mov [ebp + wBattleMonHP + 1], al
     mov al, [ebp + wCurItem]
     cmp al, FULL_RESTORE
-    jne .doneHealing
+    jne .calculateHPBarCoords
     mov byte [ebp + wBattleMonStatus], 0
     ; fall through to .calculateHPBarCoords
 
@@ -1550,7 +1550,7 @@ ItemUseMedicine:
     pop esi
 
     ; hl → the user's current HP (LSB); subtract the quotient
-    add esi, (MON_HP + 1) - (MON_MAXHP + 1)  ; ESI = current-HP LOW byte
+    add esi, (MON_HP + 1) - MON_MAXHP        ; ESI = current-HP LOW byte (ESI is MON_MAXHP, not MON_MAXHP + 1)
     mov al, [ebp + hQuotient + 3]
     mov [iu_softboiled_heal], al        ; pret: push af (the heal amount)
     mov bl, al
@@ -2790,12 +2790,12 @@ ItemUseTMHM:
 
 .checkIfAbleToLearnMove:
     call CanLearnTM                     ; predef CanLearnTM — CL = 0 if it can't
-    push ebx                            ; push bc
+    push ecx                            ; push bc (CanLearnTM returns result in CL)
     mov al, [ebp + wWhichPokemon]
     mov esi, wPartyMonNicks
     call GetPartyMonName
-    pop ebx                             ; pop bc
-    mov al, bl                          ; ld a, c
+    pop ecx                             ; pop bc
+    mov al, cl                          ; ld a, c
     test al, al
     jnz .checkIfAlreadyLearnedMove
 ; the mon can't learn the move

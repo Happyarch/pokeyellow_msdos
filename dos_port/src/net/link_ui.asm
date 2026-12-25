@@ -1023,7 +1023,9 @@ lu_parse_tcp_addr:
 
     mov ecx, 4
 .octet_loop:
+    push ecx
     call lu_read_decimal            ; Out: EAX=value EBX=digit_count CF=1 none
+    pop ecx
     jc .bad
     test ebx, ebx
     jz .bad
@@ -1092,7 +1094,9 @@ lu_parse_ipx_addr:
     jne .bad
     inc esi
     mov eax, ebx
-    bswap eax
+    xchg al, ah
+    rol eax, 16
+    xchg al, ah
     mov [lu_addr_scratch], eax       ; net, big-endian
 
     xor edx, edx
@@ -1120,7 +1124,9 @@ lu_parse_ipx_addr:
     xchg al, ah                      ; AX = node's top 16 bits, big-endian in AL:AH order
     mov [lu_addr_scratch + 4], ax
     mov eax, ebx
-    bswap eax
+    xchg al, ah
+    rol eax, 16
+    xchg al, ah
     mov [lu_addr_scratch + 6], eax   ; node's low 32 bits, big-endian
     clc
     ret

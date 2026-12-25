@@ -385,7 +385,7 @@ Trade_Delay80:
 Trade_ClearTileMap:
     mov esi, wTileMap
     mov bx, SCREEN_AREA & 0xFFFF
-    mov al, ' '
+    mov al, 0x7F
     jmp FillMemory
 
 ; ---------------------------------------------------------------------------
@@ -412,7 +412,7 @@ LoadTradingGFXAndMonNames:
     ; below, so this is a literal translation, not a CC()-projected one.
     mov esi, vBGMap0
     mov bx, (2 * TILEMAP_AREA) & 0xFFFF
-    mov al, ' '
+    mov al, 0x7F
     call FillMemory
     call ClearSprites
     mov byte [ebp + wUpdateSpritesEnabled], 0xFF

@@ -186,6 +186,7 @@ DivideBCD_getNextDigit:
     ; Wait, StringCmp is in predefs or util. We can just call it!
     mov edx, hMoney
     mov esi, hDivideBCDDivisor
+    mov bl, 3
     push cx
     extern StringCmp
     call StringCmp

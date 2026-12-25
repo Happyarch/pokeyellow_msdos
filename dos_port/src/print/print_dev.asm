@@ -130,6 +130,8 @@ PrintDev_ConsumePacket:
     movzx ecx, word [ebp + wPrinterDataSize]
     test ecx, ecx
     jz .respond                                  ; empty data packet (close/sync)
+    cmp ecx, BAND_SIZE_BYTES
+    ja .buffer_full                              ; reject oversized band packet
 
     mov eax, [g_print_band_count]
     cmp eax, MAX_BANDS_PER_PAGE

@@ -94,9 +94,9 @@ gamepad_poll:
     ; mapping branches (minimal-latency HAL rule). Remapping lives in
     ; POKEMON.CFG [gamepad] (parsed once at boot), never here.
     xor edx, edx
-    movzx eax, bl
-    shr eax, 4
-    mov dl, [pad_btn_xlat + eax]
+    movzx ecx, bl
+    shr ecx, 4
+    mov dl, [pad_btn_xlat + ecx]
 
     ; X-Axis (BH ticks):
     ; < AXIS_LOW_THRESH -> Left (bit 5)

@@ -86,7 +86,7 @@ def object_event_survival(label: str) -> list:
         elif stripped == "ENDC":
             if depth > 0:
                 depth -= 1
-            if debug_depth is not None and depth < debug_depth:
+            if debug_depth is not None and depth <= debug_depth:
                 debug_depth = None
             continue
         if re.match(r"OBJECT_EVENT\b", stripped):

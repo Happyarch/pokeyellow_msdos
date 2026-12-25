@@ -94,7 +94,7 @@ Printer_GetMonStats:
     hlcoord 12, 13                       ; PROJ — pret hlcoord 2, 10
     mov byte [ebp + esi], 0x6E           ; ld a, $6e / ld [hli], a
     inc esi
-    mov byte [ebp + esi], ' '            ; ld [hl], ' '
+    mov byte [ebp + esi], 0x7F           ; ld [hl], ' '
 
     hlcoord 12, 14                       ; PROJ — pret hlcoord 2, 11
     mov byte [ebp + esi], 0x71           ; ld [hl], '’' (HP symbol)
@@ -114,6 +114,7 @@ Printer_GetMonStats:
     call PlaceString
 
     call GetMonName
+    lea eax, [ebp + wNameBuffer]
     hlcoord 19, 6                        ; PROJ — pret hlcoord 9, 3
     call PlaceString
 
@@ -129,7 +130,7 @@ Printer_GetMonStats:
     call PrintNumber
 
     hlcoord 18, 7                        ; PROJ — pret hlcoord 8, 4
-    mov edx, PrinterMonStats_OT          ; ld de, .OT
+    mov eax, PrinterMonStats_OT          ; ld de, .OT
     call PlaceString
 
     mov esi, wPartyMonOT
@@ -138,7 +139,7 @@ Printer_GetMonStats:
     call PlaceString
 
     hlcoord 19, 9                        ; PROJ — pret hlcoord 9, 6
-    mov edx, PrinterMonStats_IDNo        ; ld de, .IDNo
+    mov eax, PrinterMonStats_IDNo        ; ld de, .IDNo
     call PlaceString
 
     hlcoord 23, 9                        ; PROJ — pret hlcoord 13, 6
@@ -148,7 +149,7 @@ Printer_GetMonStats:
     call PrintNumber
 
     hlcoord 19, 11                       ; PROJ — pret hlcoord 9, 8
-    mov edx, PrinterMonStats_Stats       ; ld de, .Stats
+    mov eax, PrinterMonStats_Stats       ; ld de, .Stats
     or byte [ebp + hUILayoutFlags], 1 << BIT_SINGLE_SPACED_LINES
     call PlaceString
     and byte [ebp + hUILayoutFlags], ~(1 << BIT_SINGLE_SPACED_LINES) & 0xFF
@@ -189,7 +190,7 @@ Printer_GetMonStats:
     mov al, [ebp + wLoadedMonMoves + 3]
     call .PlaceMoveName
 
-    mov bl, SET_PAL_POKEDEX              ; ld b, SET_PAL_POKEDEX
+    mov bh, SET_PAL_POKEDEX              ; ld b, SET_PAL_POKEDEX
     call RunPaletteCommand
 
     mov byte [ebp + hAutoBGTransferEnabled], 1
@@ -204,6 +205,7 @@ Printer_GetMonStats:
     mov bl, NAME_LENGTH
     mov al, [ebp + wWhichPokemon]
     call AddNTimes
+    lea eax, [ebp + esi]
     mov edx, esi
     ret
 
@@ -212,10 +214,11 @@ Printer_GetMonStats:
     jz .no_move
     mov [ebp + wNamedObjectIndex], al
     call GetMoveName
+    lea eax, [ebp + wNameBuffer]
     jmp .place_string
 
 .no_move:
-    mov edx, PrinterMonStats_Blank
+    mov eax, PrinterMonStats_Blank
 .place_string:
     call PlaceString
     ret

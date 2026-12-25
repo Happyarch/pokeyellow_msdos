@@ -291,26 +291,37 @@ spk_sweep:
     add ecx, 128
     cmp ecx, eax
     jb .store
+.loop:
     sub ecx, eax
-    mov [edi + SS_SWACC], cx
+    push eax
+    push ecx
     movzx eax, word [edi + SS_FREQ]
     mov edx, eax
     mov cl, [edi + SS_SWEEP]
     and cl, 7
-    jz .done
+    jz .noFreqChange
     shr eax, cl
     test byte [edi + SS_SWEEP], 8
     jnz .down
     add edx, eax
     cmp edx, 2048
-    jb .apply
+    jb .stepOk
+    pop ecx
+    pop eax
+    mov word [edi + SS_SWACC], 0
     jmp spk_keyoff                ; overflow silences the channel (GB rule)
 .down:
     sub edx, eax
-    jns .apply
+    jns .stepOk
     xor edx, edx
-.apply:
+.stepOk:
     mov [edi + SS_FREQ], dx
+.noFreqChange:
+    pop ecx
+    pop eax
+    cmp ecx, eax
+    jae .loop
+    mov [edi + SS_SWACC], cx
     ret
 .store:
     mov [edi + SS_SWACC], cx

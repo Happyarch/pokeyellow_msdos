@@ -49,9 +49,13 @@ def main():
             inc   = parse_num(m.group(2)) if m.group(2) else 1
             continue
 
-        m = re.match(r'const_next\b\s*(\S+)', line)
+        m = re.match(r'const_next\b\s*(\S+)(?:\s*([+-])\s*(\S+))?', line)
         if m:
             value = parse_num(m.group(1))
+            if m.group(2) == '+':
+                value += parse_num(m.group(3))
+            elif m.group(2) == '-':
+                value -= parse_num(m.group(3))
             continue
 
         m = re.match(r'const_skip\b\s*(\S+)?', line)

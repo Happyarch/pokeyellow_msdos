@@ -455,7 +455,7 @@ SlotMachine_UpdateBallTiles:
     mov byte [ebp + esi], al
     add esi, 13
     mov byte [ebp + esi], al
-    add esi, 7
+    add esi, SCREEN_WIDTH - 13
     inc al
     mov byte [ebp + esi], al
     add esi, 13
@@ -1011,11 +1011,15 @@ LoadSlotMachineTiles:
     ; ld a, BANK(SlotMachineTiles2) — no-op under flat model
     call FarCopyData
     mov esi, SlotMachineMap
-    sub esi, ebp
     decoord 0, 0
-    mov edx, edi
-    mov bx, SlotMachineMapEnd - SlotMachineMap
-    call CopyData
+    lea edi, [ebp + edi]
+    mov edx, 12                          ; 12 GB rows of 20 tiles
+.copy_slot_map_row:
+    mov ecx, 20
+    rep movsb
+    add edi, SCREEN_WIDTH - 20
+    dec edx
+    jnz .copy_slot_map_row
     mov byte [g_tilecache_dirty], 1
     call EnableLCD
     mov esi, wSlotMachineWheel1Offset
