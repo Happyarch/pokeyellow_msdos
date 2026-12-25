@@ -197,9 +197,9 @@ extern PlayCry             ; src/home/pokemon.asm — pret home/pokemon.asm:140 
 %include "assets/audio_constants.inc"   ; SFX_* ids for the TextCommandSounds table
 
 ; Species ids for the cry text commands (pret constants/pokemon_constants.asm
-; internal indexes). STARTER_PIKACHU/DEWGONG live in gb_constants.inc, which this
+; internal indexes). STARTER/DEWGONG live in gb_constants.inc, which this
 ; file does not pull in; defined %ifndef-safe with their pret values.
-%ifndef STARTER_PIKACHU
+%ifndef STARTER
 %endif
 %ifndef PIDGEOT
 %endif
@@ -1645,7 +1645,7 @@ TextCommandSounds:
     db 0x10,                          SFX_GET_ITEM_2             ; TX_SOUND_GET_ITEM_2
     db 0x11,                          SFX_GET_KEY_ITEM           ; TX_SOUND_GET_KEY_ITEM
     db 0x13,                          SFX_DEX_PAGE_ADDED         ; TX_SOUND_DEX_PAGE_ADDED
-    db TX_SOUND_CRY_PIKACHU,          STARTER_PIKACHU            ; used in OakSpeechText2
+    db TX_SOUND_CRY_PIKACHU,          STARTER            ; used in OakSpeechText2
     db 0x15,                          PIDGEOT                    ; TX_SOUND_CRY_PIDGEOT (SaffronCityPidgeotText)
     db 0x16,                          DEWGONG                    ; TX_SOUND_CRY_DEWGONG (unused)
 TextCommandSoundsEnd:

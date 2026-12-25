@@ -250,7 +250,7 @@ SleepEffect:
     and al, SLP_MASK
     jz .setSleepCounter                  ; jr z — reroll on 0
     mov bh, al                           ; ld b,a
-    mov al, [ebp + wUnknownSerialFlag_d498]
+    mov al, [ebp + wChosenColosseum2Cup]
     and al, al
     jz .continueSetCounter               ; jr z — XXX stadium stuff? (always taken
                                           ; on real DMG/CGB hardware and in this port;
@@ -432,7 +432,7 @@ FreezeBurnParalyzeEffect:
     mov al, [ebp + wPlayerMoveEffect]
     cmp al, FREEZE_SIDE_EFFECT2         ; more Stadium stuff
     jne .altThreshold1
-    mov al, [ebp + wUnknownSerialFlag_d498]
+    mov al, [ebp + wChosenColosseum2Cup]
     test al, al
     mov al, FREEZE_SIDE_EFFECT1         ; mov doesn't touch flags — ZF from the test above survives
     mov bh, (30 * 0xFF / 100) + 1
@@ -501,7 +501,7 @@ FreezeBurnParalyzeEffect:
     mov al, [ebp + wEnemyMoveEffect]
     cmp al, FREEZE_SIDE_EFFECT2
     jne .altThreshold2
-    mov al, [ebp + wUnknownSerialFlag_d498]
+    mov al, [ebp + wChosenColosseum2Cup]
     test al, al
     mov al, FREEZE_SIDE_EFFECT1
     mov bh, (30 * 0xFF / 100) + 1

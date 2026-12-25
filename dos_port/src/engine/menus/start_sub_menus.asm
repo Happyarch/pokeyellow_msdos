@@ -451,7 +451,7 @@ StartMenu_Pokemon:
     test al, (1 << BIT_SURF_ALLOWED)    ; bit (on the pre-res copy)
     jz .loop
     mov al, [ebp + wCurPartySpecies]
-    cmp al, STARTER_PIKACHU
+    cmp al, STARTER
     jz .surfingPikachu
     mov al, PLAYER_SURF
     jmp .continue

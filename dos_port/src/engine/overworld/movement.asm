@@ -5,7 +5,7 @@
 ;   InitializeSpriteScreenPosition / Func_5033 / CheckSpriteAvailability /
 ;   GetTileSpriteStandsOn / UpdateSpriteImage / UpdateSpriteMovementDelay /
 ;   UpdateSpriteInWalkingAnimation / NotYetMoving / TryWalking / CanWalkOntoTile /
-;   Func_5337 / Func_5349 / Func_5357 / MakeNPCFacePlayer / ChangeFacingDirection /
+;   SetSpriteDirectionAndStepVectors / AdvanceSpriteMapPosition / UpdateSpriteScreenPosition / MakeNPCFacePlayer / ChangeFacingDirection /
 ;   Func_4e32 / AdvanceScriptedNPCIntraAnimFrameCounter (Func_5274) / the DoScriptedNPCMovement chain
 ;
 ; WHAT IS NO LONGER HERE (chunk 17 of the relocated-label grind): this file used
@@ -36,7 +36,7 @@ bits 32
 %include "gb_macros.inc"
 
 global MakeNPCFacePlayer
-global Func_5357
+global UpdateSpriteScreenPosition
 global InitializeSpriteScreenPosition
 ; Reached from sprite_collisions.asm:_UpdateSprites / UpdateNonPlayerSprite, which
 ; are the other half of the per-frame chain (see the header).
@@ -45,7 +45,7 @@ global UpdateNPCSprite
 global CanWalkOntoTile
 global TryWalking
 global GetTileSpriteStandsOn
-global Func_5349
+global AdvanceSpriteMapPosition
 ; Scripted NPC movement chain (OW-2.1)
 global DoScriptedNPCMovement
 global InitScriptedNPCMovement
@@ -165,7 +165,7 @@ npc_dbg_record:
 ;       selection → TryWalking (WALK/STAY) or scripted (<WALK)
 ;   2 → UpdateSpriteMovementDelay (countdown to next walk)
 ;   3 → UpdateSpriteInWalkingAnimation (pixel-step animation)
-;   4 → Func_5357 (finish-step / item-ball emerge / STAY-and-face)
+;   4 → UpdateSpriteScreenPosition (finish-step / item-ball emerge / STAY-and-face)
 ;
 ; Direction constraint (wCurSpriteMovement2 in pret) is read from
 ; wMapSpriteData[(slot-1)*2] (OW-A.2 P2 relocation). Reached by jne from
@@ -196,7 +196,7 @@ UpdateNPCSprite:
     cmp al, 3
     je .updateWalk                       ; status 3 → UpdateSpriteInWalkingAnimation
     cmp al, 4
-    je .status4                          ; status 4 → Func_5357 (OW-A.7: was silently dropped)
+    je .status4                          ; status 4 → UpdateSpriteScreenPosition (OW-A.7: was silently dropped)
     ; status 1: ready to move
     cmp byte [ebp + wWalkCounter], 0
     jne .ret                             ; player is walking: don't start new NPC step
@@ -244,7 +244,7 @@ UpdateNPCSprite:
     call LoadDEPlusA                     ; a = [wNPCMovementDirections + $fe] (?)
 .asm_4ecb:                               ; pret .asm_4ecb
     push eax                             ; pret: push af
-    call Func_5288                       ; CF=1 → special code consumed
+    call FastNPCMovement                       ; CF=1 → special code consumed
     pop eax                              ; pret: pop bc / ld a,b (pop leaves CF intact)
     jc .ret                              ; pret: jr nc,.determineDirection / ret
     ; Fall into .determineDirection with pret's register state mirrored:
@@ -270,7 +270,7 @@ UpdateNPCSprite:
     jmp .ret
 
 .status4:
-    call Func_5357
+    call UpdateSpriteScreenPosition
     jmp .ret
 
 .facePlayer:
@@ -429,28 +429,28 @@ Movement_Random:
     ret
 
 ; ---------------------------------------------------------------------------
-; Func_5337 — set FACINGDIRECTION, YSTEPVECTOR, XSTEPVECTOR for NPC slot ESI.
+; SetSpriteDirectionAndStepVectors — set FACINGDIRECTION, YSTEPVECTOR, XSTEPVECTOR for NPC slot ESI.
 ; Semantic (pret label is auto-generated; keep it until pret names it):
 ; "SetSpriteFacingAndStepVectors" — writes the chosen facing + per-frame step
 ; deltas into the sprite's state; every walk/glide/face path funnels through it.
-; Pret ref: engine/overworld/movement.asm:Func_5337.
+; Pret ref: engine/overworld/movement.asm:SetSpriteDirectionAndStepVectors.
 ; In: CH = facing direction, DH = Y step (-1/0/+1 as 0xFF/0x00/0x01), DL = X step.
 ; ---------------------------------------------------------------------------
-Func_5337:
+SetSpriteDirectionAndStepVectors:
     mov [ebp + esi + wSpriteStateData1 + SPRITESTATEDATA1_FACINGDIRECTION], ch
     mov [ebp + esi + wSpriteStateData1 + SPRITESTATEDATA1_YSTEPVECTOR], dh
     mov [ebp + esi + wSpriteStateData1 + SPRITESTATEDATA1_XSTEPVECTOR], dl
     ret
 
 ; ---------------------------------------------------------------------------
-; Func_5349 — advance MAPY and MAPX by the step vectors at walk start.
+; AdvanceSpriteMapPosition — advance MAPY and MAPX by the step vectors at walk start.
 ; Semantic (auto-generated pret label): "AdvanceSpriteMapCoords" — commits the
 ; sprite's map-square position to the walk destination up front (the pixel
 ; glide catches up over the following frames).
-; Pret ref: engine/overworld/movement.asm:Func_5349.
+; Pret ref: engine/overworld/movement.asm:AdvanceSpriteMapPosition.
 ; In: DH = Y step, DL = X step, ESI = slot byte offset.
 ; ---------------------------------------------------------------------------
-Func_5349:
+AdvanceSpriteMapPosition:
     mov al, dh
     add [ebp + esi + wSpriteStateData2 + SPRITESTATEDATA2_MAPY], al
     mov al, dl
@@ -483,12 +483,12 @@ ChangeFacingDirection:
 ; Clobbers: EAX, ECX, EDX (stack-saved around CanWalkOntoTile).
 ; ---------------------------------------------------------------------------
 TryWalking:
-    call Func_5337                      ; write facing+step vectors to sprite state
+    call SetSpriteDirectionAndStepVectors                      ; write facing+step vectors to sprite state
     ; CanWalkOntoTile uses DH/DL (reads but does not modify them).
     ; ESI (slot offset) is preserved by CanWalkOntoTile.
     call CanWalkOntoTile                ; CF=1 → blocked
     jc .ret
-    call Func_5349                      ; update MAPY/MAPX to destination (walk start)
+    call AdvanceSpriteMapPosition                      ; update MAPY/MAPX to destination (walk start)
     mov byte [ebp + esi + wSpriteStateData2 + SPRITESTATEDATA2_WALKANIMCOUNTER], 16
     mov byte [ebp + esi + wSpriteStateData1 + SPRITESTATEDATA1_MOVEMENTSTATUS], 3
     call UpdateSpriteImage
@@ -1357,12 +1357,12 @@ LoadDEPlusA:
     ret
 
 ; ---------------------------------------------------------------------------
-; Func_5288 — special scripted-movement code handler ("nice lookup table").
+; FastNPCMovement — special scripted-movement code handler ("nice lookup table").
 ; Semantic (auto-generated pret label): "TryHandleSpecialMovementCode" — decode
 ; one movement-list byte; $04-$07 = quick-step (teleport a block + status-4
 ; glide, one code per direction D/U/L/R), $11-$14 = turn-and-animate-in-place
 ; (same direction order). Anything else falls through to the normal walk codes.
-; Pret ref: engine/overworld/movement.asm:Func_5288.
+; Pret ref: engine/overworld/movement.asm:FastNPCMovement.
 ; Called from UpdateNPCSprite's scripted branch (.asm_4ecb) with AL = the raw
 ; movement-list byte ("a is supposedly [wNPCMovementDirections + $fe]" — pret's
 ; comment refers to the WALK-bug entry path; the normal path passes the list
@@ -1376,7 +1376,7 @@ LoadDEPlusA:
 ; Out: CF=1 code consumed (sprite state written); CF=0 not a special code (AL=0).
 ; In: ESI = slot byte offset. Clobbers EAX, CH, DH, DL.
 ; ---------------------------------------------------------------------------
-Func_5288:
+FastNPCMovement:
     cmp al, 0x05
     je .asm_52af
     cmp al, 0x04
@@ -1437,10 +1437,10 @@ Func_5288:
     jmp .asm_530b
 
 .asm_52e6:
-    call Func_5337
-    call Func_5349
+    call SetSpriteDirectionAndStepVectors
+    call AdvanceSpriteMapPosition
     ; pret: ldh a,[hCurrentSpriteOffset] / ld l,a / ld [hl],$8 / dec h / inc l /
-    ; ld [hl],$4 — H is $C2 (data2) after Func_5349, so this writes
+    ; ld [hl],$4 — H is $C2 (data2) after AdvanceSpriteMapPosition, so this writes
     ; data2[off] = WALKANIMCOUNTER = 8, then data1[off+1] = MOVEMENTSTATUS = 4.
     mov byte [ebp + esi + wSpriteStateData2 + SPRITESTATEDATA2_WALKANIMCOUNTER], 8
     mov byte [ebp + esi + wSpriteStateData1 + SPRITESTATEDATA1_MOVEMENTSTATUS], 4
@@ -1449,10 +1449,10 @@ Func_5288:
     ret
 
 .asm_52fa:
-    call Func_5337
-    ; BUG{class=data-model; pret=engine/overworld/movement.asm:Func_5288; behavior=the $11-$14 movement path decrements H from data1 into audio WRAM and writes value 3; evidence=pret .asm_52fa H-page sequence plus matching port GB-memory offsets; lifetime=permanent latent Gen-1 behavior}
+    call SetSpriteDirectionAndStepVectors
+    ; BUG{class=data-model; pret=engine/overworld/movement.asm:FastNPCMovement; behavior=the $11-$14 movement path decrements H from data1 into audio WRAM and writes value 3; evidence=pret .asm_52fa H-page sequence plus matching port GB-memory offsets; lifetime=permanent latent Gen-1 behavior}
     ; pret's latent H-page bug is replicated byte-for-byte. This path skips
-    ; Func_5349, so pret's H is still $C1 (data1) from Func_5337 — the same
+    ; AdvanceSpriteMapPosition, so pret's H is still $C1 (data1) from SetSpriteDirectionAndStepVectors — the same
     ; `ld [hl],$8 / dec h / inc l / ld [hl],$3` sequence that set 1 runs against
     ; data2/data1 here writes data1[off] = PICTUREID = 8, then dec h lands on
     ; page $C0 and writes $C000+off+1 = 3 — one byte into AUDIO ENGINE WRAM
@@ -1477,9 +1477,9 @@ Func_5288:
     ret
 
 .asm_530b:
-    call Func_5337
-    call Func_5349
-    ; Same data2/data1 pair as .asm_52e6 (H=$C2 after Func_5349), status 3.
+    call SetSpriteDirectionAndStepVectors
+    call AdvanceSpriteMapPosition
+    ; Same data2/data1 pair as .asm_52e6 (H=$C2 after AdvanceSpriteMapPosition), status 3.
     mov byte [ebp + esi + wSpriteStateData2 + SPRITESTATEDATA2_WALKANIMCOUNTER], 8
     mov byte [ebp + esi + wSpriteStateData1 + SPRITESTATEDATA1_MOVEMENTSTATUS], 3
     call UpdateSpriteImage
@@ -1488,7 +1488,7 @@ Func_5288:
 
 ; ---------------------------------------------------------------------------
 ; Func_531f / Func_5325 / Func_532b / Func_5331 — direction parameter setters
-; for Func_5288: step vectors + facing, in the port's Func_5337 ABI
+; for FastNPCMovement: step vectors + facing, in the port's SetSpriteDirectionAndStepVectors ABI
 ; (CH = facing, DH = Y step, DL = X step; pret: C / D / E).
 ; Semantic (auto-generated pret labels): "LoadDownMovementParams" ($531f),
 ; "LoadUpMovementParams" ($5325), "LoadRightMovementParams" ($532b),
@@ -1520,11 +1520,11 @@ Func_5331:
     ret
 
 ; ---------------------------------------------------------------------------
-; Func_5357 — finish an in-progress non-player sprite step (movement status 4).
+; UpdateSpriteScreenPosition — finish an in-progress non-player sprite step (movement status 4).
 ; Semantic (auto-generated pret label): "UpdateSpriteInGlideStep" — the status-4
 ; counterpart of UpdateSpriteInWalkingAnimation (status 3): 2 px/frame with an
-; 8-frame counter, i.e. the double-speed step Func_5288's quick-step codes start.
-; Pret ref: engine/overworld/movement.asm:Func_5357.
+; 8-frame counter, i.e. the double-speed step FastNPCMovement's quick-step codes start.
+; Pret ref: engine/overworld/movement.asm:UpdateSpriteScreenPosition.
 ; Each frame: advance the anim counters (Func_5274), then move the sprite 2 px in
 ; its current step direction (YPIXELS += 2*YSTEP, XPIXELS += 2*XSTEP) and decrement
 ; the 8-frame walk-anim counter. When the counter expires, transition out of the
@@ -1532,7 +1532,7 @@ Func_5331:
 ; status 2 (delayed) with a fresh random delay (hRandomAdd & $7F) and cleared step
 ; vectors. In: hCurrentSpriteOffset = slot byte offset.
 ; ---------------------------------------------------------------------------
-Func_5357:
+UpdateSpriteScreenPosition:
     call AdvanceScriptedNPCIntraAnimFrameCounter ; advance intra-anim + anim-frame counters
     movzx esi, byte [ebp + hCurrentSpriteOffset]
     ; YPIXELS += 2 * YSTEPVECTOR  (pret: a=[+3]; add a; b=a; a=[+4]; add b; [+4]=a)

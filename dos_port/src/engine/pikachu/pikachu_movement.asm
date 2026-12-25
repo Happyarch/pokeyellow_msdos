@@ -7,7 +7,7 @@
 ; - Hopping shadow: GetCoordsForPikachuShadow, AnimatePikachuShadow, LoadPikachuShadowOAMData
 ; - VRAM loaders: LoadPikachuBallIconIntoVRAM, OverworldPikachuBallGFX, LoadPikachuSpriteIntoVRAM
 ; - Context checks and math: PikachuPewterPokecenterCheck, PikachuFanClubCheck,
-;   PikachuBillsHouseCheck, Cosine_e, Sine_e, asm_fd908, GetSine, SineWave_3f
+;   PikachuBillsHouseCheck, Cosine_e, Sine_e, Wave_e, GetSine, SineWave_3f
 ;
 ; Register map (CLAUDE.md): A→AL, HL→ESI, BC→BX (B=BH,C=BL), DE→DX (D=DH,E=DL);
 ; SM83 `swap a` = nibble swap = `ror al, 4`. GB memory = [ebp + SYM] (gb_memmap.inc).
@@ -106,8 +106,8 @@ global PikaMovementFunc2_CopyFacingToJump
 global PikaMovementFunc2_TurnParameter
 global PikaMovementFunc2_TurnClockwise
 global PikaMovementFunc2_TurnCounterClockwise
-global Data_fd731
-global Data_fd731End
+global PikaMovement_FacingDirections
+global PikaMovement_FacingDirectionsEnd
 global PikaMovementFunc2_Timer
 global PikaMovementFunc2_GetImageBaseOffset
 global PikaMovementFunc2_GetSpriteImageIdxDirection
@@ -123,7 +123,7 @@ global LoadPikachuShadowIntoVRAM
 global LedgeHoppingShadowGFX_3F
 global LedgeHoppingShadowGFX_3FEnd
 global LoadPikachuBallIconIntoVRAM
-global Func_fd851
+global LoadOverworldPikachuBallGFX
 global OverworldPikachuBallGFX
 global LoadPikachuSpriteIntoVRAM
 global PikachuPewterPokecenterCheck
@@ -132,7 +132,7 @@ global PikachuBillsHouseCheck
 global Pikachu_LoadCurrentMapViewUpdateSpritesAndDelay3
 global Cosine_e
 global Sine_e
-global asm_fd908
+global Wave_e
 global GetSine
 global SineWave_3f
 
@@ -719,7 +719,7 @@ PikaMovementFunc2_TurnClockwise:
     mov dh, al
     call CheckPikachuStepTimer2
     jnz .skip
-    lea esi, [Data_fd731]
+    lea esi, [PikaMovement_FacingDirections]
 .loop:
     lodsb
     cmp al, dh
@@ -736,7 +736,7 @@ PikaMovementFunc2_TurnCounterClockwise:
     mov dh, al
     call CheckPikachuStepTimer2
     jnz .skip
-    lea esi, [Data_fd731End - 1]
+    lea esi, [PikaMovement_FacingDirectionsEnd - 1]
 .loop:
     mov al, [esi]
     dec esi
@@ -749,13 +749,13 @@ PikaMovementFunc2_TurnCounterClockwise:
     mov [ebp + wCurPikaMovementSpriteImageIdx], al
     ret
 
-Data_fd731:
+PikaMovement_FacingDirections:
     db SPRITE_FACING_DOWN
     db SPRITE_FACING_LEFT
     db SPRITE_FACING_UP
     db SPRITE_FACING_RIGHT
     db SPRITE_FACING_DOWN
-Data_fd731End:
+PikaMovement_FacingDirectionsEnd:
 
 PikaMovementFunc2_Timer:
     mov al, [ebp + ebx + SPRITESTATEDATA1_INTRAANIMFRAMECOUNTER]
@@ -941,9 +941,9 @@ LoadPikachuBallIconIntoVRAM:
     jmp CopyVideoDataDoubleAlternate
 
 ; ---------------------------------------------------------------------------
-; Func_fd851 — pret engine/pikachu/pikachu_movement.asm:933
+; LoadOverworldPikachuBallGFX — pret engine/pikachu/pikachu_movement.asm:933
 ; ---------------------------------------------------------------------------
-Func_fd851:
+LoadOverworldPikachuBallGFX:
     mov esi, vNPCSprites + 0x0C * TILE_2BPP
     mov cl, 3
 .loop:
@@ -1031,11 +1031,11 @@ Pikachu_LoadCurrentMapViewUpdateSpritesAndDelay3:
 Cosine_e:
     mov al, dl
     add al, 0x10
-    jmp asm_fd908
+    jmp Wave_e
 
 Sine_e:
     mov al, dl
-asm_fd908:
+Wave_e:
     and al, 0x3F
     cmp al, 0x20
     jae .asm_fd913

@@ -283,7 +283,7 @@ PrepareOAMData:
     ;   hSpriteScreenY/X from GetSpriteScreenXY) — that is pret's data flow
     ;   (OAM fed from pixel coords the FSM updates per frame). See DEVIATION below.
     ; Slots 1-14 (regular NPCs): MAPY/MAPX-based (32-bit, handles full map range).
-; DEVIATION{class=projection; pret=engine/gfx/sprite_oam.asm:PrepareOAMData; behavior=slot 15 (Pikachu follower) is projected screen-relative from YPIXELS/XPIXELS via hSpriteScreenY/X and GBScreenToCanvasXY, like the player and scripted NPCs, rather than from MAPY/MAPX with the generic 1px/2px interpolator; evidence=the follow FSM (pikachu_follow.asm Normal/Fast/Func_fca0a) maintains pixel coords every frame with 2px/4px steps and advances MAPY/MAPX at step start, so MAPY/MAPX interpolation needs 2px*8, 4px*4 and 4px*8=32px models that the generic status-3/status-4 path does not provide — without this, status 5 snaps and status 3/4 half-pop — and pret's OAM is fed from those pixel coords; lifetime=permanent while PPU composites from spr_dos_sy/sx rather than OAM Y/X}
+; DEVIATION{class=projection; pret=engine/gfx/sprite_oam.asm:PrepareOAMData; behavior=slot 15 (Pikachu follower) is projected screen-relative from YPIXELS/XPIXELS via hSpriteScreenY/X and GBScreenToCanvasXY, like the player and scripted NPCs, rather than from MAPY/MAPX with the generic 1px/2px interpolator; evidence=the follow FSM (pikachu_follow.asm Normal/Fast/PikachuDoubleStep) maintains pixel coords every frame with 2px/4px steps and advances MAPY/MAPX at step start, so MAPY/MAPX interpolation needs 2px*8, 4px*4 and 4px*8=32px models that the generic status-3/status-4 path does not provide — without this, status 5 snaps and status 3/4 half-pop — and pret's OAM is fed from those pixel coords; lifetime=permanent while PPU composites from spr_dos_sy/sx rather than OAM Y/X}
     test esi, esi
     jz .dos_base_screen_relative
     cmp esi, 0xF0
@@ -326,10 +326,10 @@ PrepareOAMData:
     imul eax, 16
     add eax, 96
     mov [dos_base_x_tmp], eax
-    ; NPC walk interpolation: if MOVEMENTSTATUS=3 (walking), Func_5349 already advanced
+    ; NPC walk interpolation: if MOVEMENTSTATUS=3 (walking), AdvanceSpriteMapPosition already advanced
     ; MAPY/MAPX to the destination at walk start. Subtract YSTEP*WALKANIMCOUNTER
     ; to interpolate between source and destination over the 16-frame animation (1 px/frame).
-    ; If MOVEMENTSTATUS=4 (glide/quick-step), Func_5349 also advanced MAPY/MAPX to the destination,
+    ; If MOVEMENTSTATUS=4 (glide/quick-step), AdvanceSpriteMapPosition also advanced MAPY/MAPX to the destination,
     ; but WALKANIMCOUNTER counts down 8 frames at 2 px/frame (subtract 2*STEP*WALKANIMCOUNTER).
     mov al, [ebp + esi + wSpriteStateData1 + SPRITESTATEDATA1_MOVEMENTSTATUS]
     cmp al, 3

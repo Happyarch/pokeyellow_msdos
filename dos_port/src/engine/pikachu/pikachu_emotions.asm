@@ -462,7 +462,7 @@ IsPlayerPikachuAsleepInParty:
     mov al, [ebp + wPartySpecies + ebx]
     cmp al, 0xFF
     je .done
-    cmp al, STARTER_PIKACHU
+    cmp al, STARTER
     jne .curMonNotStarterPikachu
     call IsThisPartyMonStarterPikachu
     jnc .curMonNotStarterPikachu

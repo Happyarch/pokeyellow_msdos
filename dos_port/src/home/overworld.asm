@@ -103,7 +103,7 @@ extern RunPaletteCommand                  ; src/home/palettes.asm
 extern SetMapSpecificScriptFlagsOnMapReload ; src/engine/overworld/specific_script_flags.asm
 extern UpdateMusic6Times                  ; src/home/audio.asm
 extern SchedulePikachuSpawnForAfterText   ; src/engine/pikachu/pikachu_follow.asm
-extern Func_fcc08                         ; src/engine/pikachu/pikachu_follow.asm
+extern QueuePikachuFollowCommand                         ; src/engine/pikachu/pikachu_follow.asm
 extern SetPikachuSpawnOutside             ; src/engine/pikachu/pikachu_follow.asm
 extern SetPikachuSpawnWarpPad             ; src/engine/pikachu/pikachu_follow.asm
 extern SetPikachuSpawnBackOutside         ; src/engine/pikachu/pikachu_follow.asm
@@ -2110,7 +2110,7 @@ OverworldLoopLessDelay:                      ; pret: home/overworld.asm:Overworl
 
 .startWalk:
     mov byte [ebp + wWalkCounter], 8        ; begin an 8-frame step
-    call Func_fcc08                            ; callfar Func_fcc08 — push this step into Pikachu's follow FIFO
+    call QueuePikachuFollowCommand                            ; callfar QueuePikachuFollowCommand — push this step into Pikachu's follow FIFO
     jmp .moveAhead2                            ; pret: jr .moveAhead2 — advance immediately, no extra delay
 
 .noDirection:

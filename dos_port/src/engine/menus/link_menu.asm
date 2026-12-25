@@ -4,15 +4,15 @@
 ;
 ; SCOPE (this file): the COMPLETE pret file —
 ;   * LinkMenu            — TRADE CENTER / COLOSSEUM / COLOSSEUM2 / CANCEL select
-;   * Func_f531b          — the Colosseum cup-select screen (View/Rules + cup
-;                           list + rules panel) and Func_f56bd (rules redraw)
-;   * Func_f59ec          — the LinkMenu locked-in cursor-arrow blit
+;   * Colosseum2Menu          — the Colosseum cup-select screen (View/Rules + cup
+;                           list + rules panel) and PrintColosseumCupRules (rules redraw)
+;   * DrawCursorColumnBCDE          — the LinkMenu locked-in cursor-arrow blit
 ;   * the menu/rules text tables + the Colosseum*Text message wrappers
 ;   * Func_f5476 / asm_f547c / asm_f547f dispatch tails
-;   * PointerTable_f5488 (dd PokeCup/PikaCup/PetitCup)
-;   * ColosseumCupRulesTextPointers (dd PokeCup/PikaCup/PetitCupRulesText)
-;   * PokeCup / PikaCup / PetitCup + their result routines (NotThreeMonsInParty,
-;     MewInParty, LevelAbove55, ..., asm_f5689/asm_f569b/asm_f56ad) — the
+;   * CheckColosseum2CupRulesJumptable (dd CheckPokeCupRules/CheckPikaCupRules/CheckPetitCupRules)
+;   * ColosseumCupRulesTextPointers (dd CheckPokeCupRules/CheckPikaCupRules/PetitCupRulesText)
+;   * CheckPokeCupRules / CheckPikaCupRules / CheckPetitCupRules + their result routines (NotThreeMonsInParty,
+;     MewInParty, LevelAbove55, ..., HeightAbove6Feet8Inches/WeightAbove44Pounds/IsEvolvedMon) — the
 ;     COLOSSEUM cup-eligibility rules.  Formerly split out as link_cups.asm
 ;     (menus swarm Session 8 package I2); merged back into this mirror 2026-07-24
 ;     (relocated-labels grind — the split was registered legacy debt in
@@ -32,7 +32,7 @@
 ;    item) and re-runs menu_redraw_cb each frame to re-mirror it.
 ;      - LinkMenu   — small box overlaid on the overworld → a SUB-RECT window at
 ;                     UI_LINK_MENU, drawn BOX-RELATIVE (box origin = scratch 0,0).
-;      - Func_f531b — 3 boxes filling the screen → a FULL-TAKEOVER window at
+;      - Colosseum2Menu — 3 boxes filling the screen → a FULL-TAKEOVER window at
 ;                     UI_LINK_CUP_MENU (g_bg_whiteout=1), drawn GB-ABSOLUTE into
 ;                     the stride-20 scratch (options.asm / naming_screen refs).
 ;  * TEXT: PlaceString wants EAX = FLAT src ptr (a .data label, or lea eax,[ebp+n]
@@ -52,7 +52,7 @@
 ;      ; The msgbox_dialog projection presents the box
 ;      with set_single_window, so a message REPLACES the screen behind it for as long
 ;      as it is up (pret overlays the box on the live tilemap).  Each caller's next
-;      act is the redraw that restores it — Func_f531b's `jp Func_f531b` retry, or
+;      act is the redraw that restores it — Colosseum2Menu's `jp Colosseum2Menu` retry, or
 ;      LinkMenu's .choseCancel window-stack drop.  Same trade as save.asm's dialogs.
 ;  * SERIAL IS REAL (link plan Stage 1): the Serial_* primitives are the faithful
 ;    pret bodies in src/home/serial.asm, cut at the message-level HAL line over
@@ -124,24 +124,24 @@ extern NetHAL_StartTransfer             ; src/net/net_hal.asm — the rSC-write 
 extern PrepareForSpecialWarp    ; engine/overworld/special_warps.asm (callfar target)
 extern SpecialEnterMap          ; engine/menus/main_menu.asm       (jpfar target)
 
-; --- cup-eligibility dependencies (PokeCup/PikaCup/PetitCup, below) ----------
+; --- cup-eligibility dependencies (CheckPokeCupRules/CheckPikaCupRules/CheckPetitCupRules, below) ----------
 extern GetMonName               ; home/names.asm — in: wNamedObjectIndex -> wNameBuffer
 extern FindPreEvolution          ; engine/pokemon/evos_moves.asm — species-evolves-into check
 %define Func_3b10f FindPreEvolution
 
-%ifndef wUnknownSerialFlag_d498
+%ifndef wChosenColosseum2Cup
 %ifdef wUnknownSerialFlag_d499
-%define wUnknownSerialFlag_d498 wUnknownSerialFlag_d499
+%define wChosenColosseum2Cup wUnknownSerialFlag_d499
 %else
-%define wUnknownSerialFlag_d498 0xE266
+%define wChosenColosseum2Cup 0xE266
 %endif
 %endif
 
-%ifndef wUnknownSerialCounter_cc47
+%ifndef wLinkTimeoutFrames
 %ifdef wUnknownSerialCounter
-%define wUnknownSerialCounter_cc47 wUnknownSerialCounter
+%define wLinkTimeoutFrames wUnknownSerialCounter
 %else
-%define wUnknownSerialCounter_cc47 0xD795
+%define wLinkTimeoutFrames 0xD795
 %endif
 %endif
 ; PokedexEntryPointers — assets/dex_entries.inc (DO NOT %include the data file
@@ -153,17 +153,17 @@ extern PokedexEntryPointers
 ; ---------------------------------------------------------------------------
 ; globals — the pret-named routines / data (I2 + root reference these)
 ; ---------------------------------------------------------------------------
-global Func_f531b
-global Func_f56bd
-global PokeCup
-global PikaCup
-global PetitCup
-global Func_f59ec
+global Colosseum2Menu
+global PrintColosseumCupRules
+global CheckPokeCupRules
+global CheckPikaCupRules
+global CheckPetitCupRules
+global DrawCursorColumnBCDE
 global Func_f5476
 global asm_f547c
 global asm_f547f
 global LinkMenu
-global PointerTable_f5488
+global CheckColosseum2CupRulesJumptable
 global ColosseumCupRulesTextPointers
 global ColosseumClearText
 ; --- Colosseum*Text — pret's text_far WRAPPERS (data). I2 prints these. -----
@@ -218,7 +218,7 @@ global ColosseumVersionText
 LINK_STATE_IN_CABLE_CLUB equ 0x01          ; constants/serial_constants.asm
 USING_INTERNAL_CLOCK     equ 0x02          ; constants/serial_constants.asm
 CONNECTION_NOT_ESTABLISHED equ 0xFF        ; constants/serial_constants.asm
-; (TX_END — the '@' string terminator PetitCup scans for — comes from
+; (TX_END — the '@' string terminator CheckPetitCupRules scans for — comes from
 ; gb_text.inc's %define, already included above.)
 
 ; wPartyMon2Level/3Level: gb_memmap.inc only pins wPartyMon1Level (lead-mon
@@ -244,12 +244,12 @@ lm_link_wc:  resd 1             ; g_window_count baseline at LinkMenu entry
 section .data
 align 4
 
-; --- PointerTable_f5488 — cup eligibility dispatch (SEAM to I2) -------------
+; --- CheckColosseum2CupRulesJumptable — cup eligibility dispatch (SEAM to I2) -------------
 ; pret dw -> port dd (flat 32-bit; COFF rejects 16-bit relocations).
-PointerTable_f5488:
-    dd PokeCup
-    dd PikaCup
-    dd PetitCup
+CheckColosseum2CupRulesJumptable:
+    dd CheckPokeCupRules
+    dd CheckPikaCupRules
+    dd CheckPetitCupRules
 
 ; --- ColosseumCupRulesTextPointers — rules-panel text for currentMenuItem 0/1/2
 ColosseumCupRulesTextPointers:
@@ -326,7 +326,7 @@ ColosseumTotalL50Text:
     text_end
 
 ; The three name-splicing streams: each begins `text_ram wNameBuffer`, so the mon
-; name asm_f5689/asm_f569b/asm_f56ad just fetched with GetMonName is spliced in
+; name HeightAbove6Feet8Inches/WeightAbove44Pounds/IsEvolvedMon just fetched with GetMonName is spliced in
 ; by the text engine.
 ColosseumHeightText:
     text_far _ColosseumHeightText
@@ -345,7 +345,7 @@ ColosseumIneligibleText:
     text_end
 
 ; ###########################################################################
-; # Func_f531b — the Colosseum cup-select screen
+; # Colosseum2Menu — the Colosseum cup-select screen
 ; ###########################################################################
 
 ; --- cup_mirror — blit the stride-20 scratch rows 0-17 -> GB_TILEMAP0 rows 0-17
@@ -380,13 +380,13 @@ cup_show_window:
     call set_single_window
     ret
 
-Func_f531b:
+Colosseum2Menu:
     ; ld c,$14 / call DelayFrames
     mov bl, 0x14
     call DelayFrames
-    ; ld a,$1 / ld [wBuffer],a ; xor a / ld [wUnknownSerialFlag_d498],a
+    ; ld a,$1 / ld [wBuffer],a ; xor a / ld [wChosenColosseum2Cup],a
     mov byte [ebp + wBuffer], 1
-    mov byte [ebp + wUnknownSerialFlag_d498], 0
+    mov byte [ebp + wChosenColosseum2Cup], 0
     mov dword [text_row_stride], LM_STRIDE
     ; hlcoord 0,0 / lb bc,4,5 / TextBoxBorder — View/Rules box (interior 5x4)
     mov esi, CUP(0, 0)
@@ -428,7 +428,7 @@ Func_f531b:
     mov dword [menu_redraw_cb], cup_mirror
     call cup_show_window
 .asm_f5377:
-    call Func_f56bd                 ; redraw the rules panel for the current cup
+    call PrintColosseumCupRules                 ; redraw the rules panel for the current cup
     call HandleMenuInput            ; Out: AL = watched keys (A|B) pressed
     ; and $3 / add a / add a / ld b,a
     and al, 3
@@ -546,15 +546,15 @@ Func_f531b:
     cmp al, 3                       ; CANCEL?
     je asm_f547f
     inc al
-    mov [ebp + wUnknownSerialFlag_d498], al
-    ; hl = PointerTable_f5488[currentMenuItem]; call it (returns eligibility in AL).
+    mov [ebp + wChosenColosseum2Cup], al
+    ; hl = CheckColosseum2CupRulesJumptable[currentMenuItem]; call it (returns eligibility in AL).
     movzx ecx, byte [ebp + wCurrentMenuItem]
-    mov esi, PointerTable_f5488
+    mov esi, CheckColosseum2CupRulesJumptable
     mov esi, [esi + ecx * 4]        ; port dd table (pret dw -> dd)
     call esi                        ; -> pret .returnaddress
 .returnaddress:
     mov [ebp + wLinkMenuSelectionSendBuffer], al ; local eligibility result
-    mov word [ebp + wUnknownSerialCounter_cc47], 0
+    mov word [ebp + wLinkTimeoutFrames], 0
     call Serial_SyncAndExchangeNybble   ; no-link hatch -> $ff (remote-ineligible path)
     ; local ineligible? (send buffer != 0)
     mov al, [ebp + wLinkMenuSelectionSendBuffer]
@@ -565,7 +565,7 @@ Func_f531b:
     and al, al
     jnz Func_f5476
     ; both eligible -> return CF=0 (proceed).
-    mov word [ebp + wUnknownSerialCounter_cc47], 0
+    mov word [ebp + wLinkTimeoutFrames], 0
     xor al, al                      ; and a -> CF=0
     ret
 
@@ -576,36 +576,36 @@ Func_f5476:
     mov esi, ColosseumIneligibleText
     call PrintText
 asm_f547c:
-    jmp Func_f531b
+    jmp Colosseum2Menu
 
 asm_f547f:
-    mov word [ebp + wUnknownSerialCounter_cc47], 0
+    mov word [ebp + wLinkTimeoutFrames], 0
     stc                             ; scf -> CF=1 (cancel)
     ret
 
 ; ###########################################################################
-; # PokeCup / PikaCup / PetitCup — the COLOSSEUM cup-eligibility rules
+; # CheckPokeCupRules / CheckPikaCupRules / CheckPetitCupRules — the COLOSSEUM cup-eligibility rules
 ; # (pret engine/menus/link_menu.asm:197-511, in pret's in-file order: the
 ; # three cups, then the fifteen shared result routines).  Reached only as
-; # data through PointerTable_f5488 (.data above — pret places the dw table
-; # immediately before PokeCup).  Pure logic — no window, tilemap or
+; # data through CheckColosseum2CupRulesJumptable (.data above — pret places the dw table
+; # immediately before CheckPokeCupRules).  Pure logic — no window, tilemap or
 ; # menu-driver state; the result routines print their Colosseum*Text (defined
 ; # above) exactly as pret does (ld hl, X / call PrintText).
 ; #
 ; # FLAGS: every `cp NN / jr nc / jr c / jr z` here is ported onto the x86
 ; # flag set by the *same* logical op pret used (cmp -> jc/jnc/jz map 1:1 onto
 ; # GB cp's C/Z, both unsigned-subtract semantics).  The two-byte weight
-; # compare in PetitCup (sub $b9 / sbc $1) is a real 16-bit borrow chain —
+; # compare in CheckPetitCupRules (sub $b9 / sbc $1) is a real 16-bit borrow chain —
 ; # ported as sub/mov/sbb with the `mov` (no EFLAGS side effect, same as GB
 ; # LD) sitting between them so CF survives untouched, exactly as on hardware.
 ; ###########################################################################
 
 ; ===========================================================================
-; PokeCup — pret ref: engine/menus/link_menu.asm:PokeCup.
+; CheckPokeCupRules — pret ref: engine/menus/link_menu.asm:CheckPokeCupRules.
 ; Team-shape (3 mons, no MEW, no duplicate species) + level gate 50-55 each,
 ; combined <=155. a=0 on a valid team; else the fail routine's error code.
 ; ===========================================================================
-PokeCup:
+CheckPokeCupRules:
     mov esi, wPartyCount
     mov al, [ebp + esi]
     inc esi                             ; esi -> wPartySpecies (mon1)
@@ -656,10 +656,10 @@ PokeCup:
     ret
 
 ; ===========================================================================
-; PikaCup — pret ref: engine/menus/link_menu.asm:PikaCup.
+; CheckPikaCupRules — pret ref: engine/menus/link_menu.asm:CheckPikaCupRules.
 ; Same team-shape gate; level gate 15-20 each, combined <=50.
 ; ===========================================================================
-PikaCup:
+CheckPikaCupRules:
     mov esi, wPartyCount
     mov al, [ebp + esi]
     inc esi
@@ -710,12 +710,12 @@ PikaCup:
     ret
 
 ; ===========================================================================
-; PetitCup — pret ref: engine/menus/link_menu.asm:PetitCup.
+; CheckPetitCupRules — pret ref: engine/menus/link_menu.asm:CheckPetitCupRules.
 ; Same team-shape gate; per-mon evolution-stage check (Func_3b10f, ported in
 ; evos_moves.asm); per-mon dex-entry height (<6'8") + weight (<=44lb) check;
 ; level gate 25-30 each, combined <=80.
 ; ===========================================================================
-PetitCup:
+CheckPetitCupRules:
     mov esi, wPartyCount
     mov al, [ebp + esi]
     inc esi
@@ -743,32 +743,32 @@ PetitCup:
 
     ; --- per-mon evolution-stage check (x3) ---
     ; pret: `ld a,[hl] / ld [wCurPartySpecies],a / push hl / callfar Func_3b10f
-    ; / pop hl / jp c, asm_f56ad` for mon1, mon2, mon3 in turn.
+    ; / pop hl / jp c, IsEvolvedMon` for mon1, mon2, mon3 in turn.
     ; Func_3b10f is ported (src/engine/pokemon/evos_moves.asm): it scans the
     ; evolution table and, on a match, rewrites wCurPartySpecies to the form
     ; that evolves into the mon and returns CF=1. pret callers use it from
-    ; PetitCup; the former temporary "basic-form" deviation is retired with it.
+    ; CheckPetitCupRules; the former temporary "basic-form" deviation is retired with it.
     dec esi                             ; esi -> mon1 address
     mov al, [ebp + esi]
     mov [ebp + wCurPartySpecies], al
     push esi                            ; pret push/pop hl around the farcall
     call FindPreEvolution
     pop esi                             ; esi -> current mon species byte
-    jc asm_f56ad                        ; CF=1: mon is an evolved form
+    jc IsEvolvedMon                        ; CF=1: mon is an evolved form
     inc esi                             ; esi -> mon2 address
     mov al, [ebp + esi]
     mov [ebp + wCurPartySpecies], al
     push esi
     call FindPreEvolution
     pop esi
-    jc asm_f56ad
+    jc IsEvolvedMon
     inc esi                             ; esi -> mon3 address
     mov al, [ebp + esi]
     mov [ebp + wCurPartySpecies], al
     push esi
     call FindPreEvolution
     pop esi
-    jc asm_f56ad
+    jc IsEvolvedMon
     dec esi
     dec esi                             ; esi -> mon1 address (wPartySpecies)
 
@@ -780,7 +780,7 @@ PetitCup:
     push esi
     push ebx
     push eax
-    ; DEVIATION{class=data-model; pret=engine/menus/link_menu.asm:PetitCup; behavior=read each flat PokedexEntryPointers dd directly instead of two banked FarCopyData operations; evidence=pret PetitCup pointer and entry copies plus generated dex_entries.inc flat-pointer contract; lifetime=permanent flat-memory boundary}
+    ; DEVIATION{class=data-model; pret=engine/menus/link_menu.asm:CheckPetitCupRules; behavior=read each flat PokedexEntryPointers dd directly instead of two banked FarCopyData operations; evidence=pret CheckPetitCupRules pointer and entry copies plus generated dex_entries.inc flat-pointer contract; lifetime=permanent flat-memory boundary}
     ; FarCopyData bank read -> flat read. pret does two FarCopyData
     ; calls (fetch the far pointer, then 20 bytes of the entry) because
     ; PokedexEntryPointers is bank-switched `dw` data on hardware; the port's
@@ -797,7 +797,7 @@ PetitCup:
     mov al, [esi]                       ; feet
     inc esi
     cmp al, 7
-    jnc asm_f5689
+    jnc HeightAbove6Feet8Inches
     add al, al                          ; a = 2*feet
     add al, al                          ; a = 4*feet
     mov bh, al                          ; b = 4*feet
@@ -808,13 +808,13 @@ PetitCup:
     inc esi
     add al, bh                          ; a = inches + 12*feet (total inches)
     cmp al, 0x51                        ; 81 = 6'8" + 1"
-    jnc asm_f5689
+    jnc HeightAbove6Feet8Inches
     mov al, [esi]                       ; weight low byte
     inc esi
     sub al, 0xb9
     mov al, [esi]                       ; weight high byte (esi NOT advanced — mirrors pret `ld a,[hl]`)
     sbb al, 1                           ; 16-bit borrow chain: weight - 0x1b9 (441 tenths = 44.1 lb)
-    jnc asm_f569b
+    jnc WeightAbove44Pounds
     pop eax
     pop ebx
     pop esi
@@ -848,7 +848,7 @@ PetitCup:
 ; ===========================================================================
 ; Result routines — pret ref: engine/menus/link_menu.asm:410-511. Shared
 ; `jp z`/`jp nc`/`jp c` targets reached from all three cups (and, for
-; asm_f5689/asm_f569b/asm_f56ad, only from PetitCup). Each prints its
+; HeightAbove6Feet8Inches/WeightAbove44Pounds/IsEvolvedMon, only from CheckPetitCupRules). Each prints its
 ; Colosseum*Text and returns its fixed error code in AL; not `global` — only
 ; reached via internal jumps within this file.
 ; ===========================================================================
@@ -936,11 +936,11 @@ CombinedLevelsAbove50:
     mov al, 0xc
     ret
 
-; asm_f5689 — pret ref: engine/menus/link_menu.asm:asm_f5689. Height-over-limit
-; fail. Reached via `jnc asm_f5689` from PetitCup's .bigloop with (esi, ebx,
+; HeightAbove6Feet8Inches — pret ref: engine/menus/link_menu.asm:HeightAbove6Feet8Inches. Height-over-limit
+; fail. Reached via `jnc HeightAbove6Feet8Inches` from CheckPetitCupRules's .bigloop with (esi, ebx,
 ; eax) still pushed (pret: `pop af / pop bc / pop hl` happen HERE, not before
-; the jump — mirrored exactly: PetitCup does not pop before jumping in).
-asm_f5689:
+; the jump — mirrored exactly: CheckPetitCupRules does not pop before jumping in).
+HeightAbove6Feet8Inches:
     pop eax
     pop ebx
     pop esi
@@ -952,9 +952,9 @@ asm_f5689:
     mov al, 0xd
     ret
 
-; asm_f569b — pret ref: engine/menus/link_menu.asm:asm_f569b. Weight-over-limit
-; fail. Same stack-popping contract as asm_f5689.
-asm_f569b:
+; WeightAbove44Pounds — pret ref: engine/menus/link_menu.asm:WeightAbove44Pounds. Weight-over-limit
+; fail. Same stack-popping contract as HeightAbove6Feet8Inches.
+WeightAbove44Pounds:
     pop eax
     pop ebx
     pop esi
@@ -966,11 +966,11 @@ asm_f569b:
     mov al, 0xe
     ret
 
-; asm_f56ad — pret ref: engine/menus/link_menu.asm:asm_f56ad. Evolved-mon fail
+; IsEvolvedMon — pret ref: engine/menus/link_menu.asm:IsEvolvedMon. Evolved-mon fail
 ; (Func_3b10f's `jp c`). Reached when Func_3b10f reports any of the three party
 ; mons is an evolved form. pret: `ld a,[hl]` — esi still points at the current
 ; mon's species byte at the jc site.
-asm_f56ad:
+IsEvolvedMon:
     mov al, [ebp + esi]
     mov [ebp + wNamedObjectIndex], al
     call GetMonName
@@ -981,14 +981,14 @@ asm_f56ad:
     ret
 
 ; ###########################################################################
-; # Func_f56bd — redraw the rules panel for the current cup selection
+; # PrintColosseumCupRules — redraw the rules panel for the current cup selection
 ; ###########################################################################
-Func_f56bd:
+PrintColosseumCupRules:
     ; xor a / ldh [hAutoBGTransferEnabled],a — window model; manual mirror below.
     mov byte [ebp + hAutoBGTransferEnabled], 0
     mov dword [text_row_stride], LM_STRIDE
     ; hlcoord 1,11 / lb bc,6,18 / ClearScreenArea (interior of the rules panel)
-    ; DEVIATION{class=projection; pret=engine/menus/link_menu.asm:Func_f56bd; behavior=clear the stride-20 cup-rules scratch inline instead of calling the stride-40 ClearScreenArea; evidence=pret Func_f56bd hlcoord and ClearScreenArea call plus port LM_STRIDE scratch contract; lifetime=until ClearScreenArea accepts an explicit stride}
+    ; DEVIATION{class=projection; pret=engine/menus/link_menu.asm:PrintColosseumCupRules; behavior=clear the stride-20 cup-rules scratch inline instead of calling the stride-40 ClearScreenArea; evidence=pret PrintColosseumCupRules hlcoord and ClearScreenArea call plus port LM_STRIDE scratch contract; lifetime=until ClearScreenArea accepts an explicit stride}
     ; The port ClearScreenArea is baked to SCREEN_WIDTH(40);
     ; this scratch is stride-20, so clear inline (6 rows x 18 cols from (1,11)).
     xor ebx, ebx
@@ -1216,7 +1216,7 @@ LinkMenu:
     mov dh, bl                      ; ld d,c
     mov bl, bh                      ; ld c,b
 .updateCursorPosition:
-    call Func_f59ec
+    call DrawCursorColumnBCDE
     ; call LoadScreenTilesFromBuffer1 — restores the wTileMap snapshot taken at
     ; entry (the real routine, battle_menu.asm). The structured window-compositor
     ; on the GB this is also what un-draws the menu; here the menu is a WINDOW, so
@@ -1283,18 +1283,18 @@ LinkMenu:
     ret
 
 ; --- .asm_f5963 — COLOSSEUM2 branch (A on item 2): drive the nybble exchange,
-; then hand off to the cup-select screen Func_f531b.
+; then hand off to the cup-select screen Colosseum2Menu.
 .asm_f5963:
     ; ld a,[wNamedObjectIndex] / and a / jr nz .asm_f5974
     mov al, [ebp + wNamedObjectIndex]
     and al, al
     jnz .asm_f5974
-    ; b=' ' c=' ' d='▷' e=' ' / Func_f59ec  (grey the cursor to item 2)
+    ; b=' ' c=' ' d='▷' e=' ' / DrawCursorColumnBCDE  (grey the cursor to item 2)
     mov bh, CHAR_SPACE
     mov bl, CHAR_SPACE
     mov dh, CHAR_RARROW
     mov dl, CHAR_SPACE
-    call Func_f59ec
+    call DrawCursorColumnBCDE
 .asm_f5974:
     ; xor a / ld [wBuffer],a
     mov byte [ebp + wBuffer], 0
@@ -1338,16 +1338,16 @@ LinkMenu:
     jnz .drain2
     jmp .asm_f59d6
 .asm_f59b2:
-    mov word [ebp + wUnknownSerialCounter_cc47], 0
+    mov word [ebp + wLinkTimeoutFrames], 0
     mov al, [ebp + wNamedObjectIndex]
     and al, al
     jz .asm_f59cd
-    ; b=' ' c=' ' d=' ' e='▷' / Func_f59ec / jp .choseCancel
+    ; b=' ' c=' ' d=' ' e='▷' / DrawCursorColumnBCDE / jp .choseCancel
     mov bh, CHAR_SPACE
     mov bl, CHAR_SPACE
     mov dh, CHAR_SPACE
     mov dl, CHAR_RARROW
-    call Func_f59ec
+    call DrawCursorColumnBCDE
     jmp .choseCancel
 .asm_f59cd:
     ; ld hl, ColosseumVersionText / call PrintText (ends in `prompt`)
@@ -1356,23 +1356,23 @@ LinkMenu:
     call PrintText
     jmp .choseCancel
 .asm_f59d6:
-    ; b=' ' c=' ' d='▷' e=' ' / Func_f59ec
+    ; b=' ' c=' ' d='▷' e=' ' / DrawCursorColumnBCDE
     mov bh, CHAR_SPACE
     mov bl, CHAR_SPACE
     mov dh, CHAR_RARROW
     mov dl, CHAR_SPACE
-    call Func_f59ec
-    call Func_f531b
+    call DrawCursorColumnBCDE
+    call Colosseum2Menu
     jc .choseCancel                 ; jp c,.choseCancel
     mov al, 0xF0
     jmp .next                       ; jp .next (with a=$f0 -> COLOSSEUM warp path)
 
 ; ###########################################################################
-; # Func_f59ec — blit the LinkMenu locked-in cursor arrows (box-relative)
+; # DrawCursorColumnBCDE — blit the LinkMenu locked-in cursor arrows (box-relative)
 ; ###########################################################################
 ; In: BH,BL,DH,DL = the four cursor tiles (pret b,c,d,e).  pret writes them at
 ; ldcoord_a 6,5 / 6,7 / 6,9 / 6,11 (GB-absolute) -> box-rel col 1, rows 2,4,6,8.
-Func_f59ec:
+DrawCursorColumnBCDE:
     mov al, bh
     mov [ebp + LMB(1, 2)], al
     mov al, bl
@@ -1418,7 +1418,7 @@ ColosseumClearText:
 ; # The harness DRAWS NOTHING of its own: it loads the font and calls the real
 ; # routine, so what FRAME.BIN photographs is this file's code.  (Until row 20
 ; # part 2 it called an extracted `lm_cup_setup` helper — the routine's own body,
-; # lifted out purely so the harness could reach it, which broke Func_f531b into
+; # lifted out purely so the harness could reach it, which broke Colosseum2Menu into
 ; # a shape faithdiff could not follow.  The helper is gone; nothing here reshapes
 ; # the routine.)
 ; #
@@ -1426,7 +1426,7 @@ ColosseumClearText:
 ; # press — so the build is DEBUG_AUTOKEY + AUTOKEY_QUIET (no presses, ever) and
 ; # AutoKeyDrive writes FRAME.BIN from the joypad ISR at AUTOKEY_DUMP_FRAME while
 ; # the menu spins, then exits.  That is exactly the open state to look at.
-; #   DEBUG_I1      -> Func_f531b, the Colosseum cup-select screen
+; #   DEBUG_I1      -> Colosseum2Menu, the Colosseum cup-select screen
 ; #   DEBUG_I1_LINK -> LinkMenu, the TRADE CENTER/COLOSSEUM/COLOSSEUM2/CANCEL box
 ; ###########################################################################
 %ifdef DEBUG_I1
@@ -1447,7 +1447,7 @@ RunLinkMenuTest:
 %ifdef DEBUG_I1_LINK
     call LinkMenu                   ; spins in .waitForInputLoop; AUTOKEY dumps
 %else
-    call Func_f531b                 ; spins in .asm_f5377;      AUTOKEY dumps
+    call Colosseum2Menu                 ; spins in .asm_f5377;      AUTOKEY dumps
 %endif
 .hang:
     call DelayFrame                 ; keep the frame counter running for AUTOKEY
@@ -1456,16 +1456,16 @@ RunLinkMenuTest:
 
 ; ===========================================================================
 ; RunLinkCupsTest — DEBUG_I2 harness. Seeds a 3-mon party and exercises:
-;   1. PokeCup on a passing team (levels 53/52/50, sum 155 -- both boundary
+;   1. CheckPokeCupRules on a passing team (levels 53/52/50, sum 155 -- both boundary
 ;      values) -> expect al=0.
-;   2. PokeCup on the same team with mon1's level pushed to 60 -> expect
+;   2. CheckPokeCupRules on the same team with mon1's level pushed to 60 -> expect
 ;      al=4 (LevelAbove55), the "cp 56 / jnc" gate.
-;   3. PetitCup on a passing team of small real Pokemon (Diglett 0'8"/2lb,
+;   3. CheckPetitCupRules on a passing team of small real Pokemon (Diglett 0'8"/2lb,
 ;      Nidoran-F 1'4"/15lb, Pikachu 1'4"/13lb) at levels 28/27/25 (sum 80,
 ;      boundary) -> expect al=0. This is the one that actually walks the
 ;      real PokedexEntryPointers data end-to-end.
-;   4. PetitCup with the third slot replaced by Rhydon (6'3", 265 lb, real
-;      dex data) at the same valid levels -> expect al=14 (asm_f569b, the
+;   4. CheckPetitCupRules with the third slot replaced by Rhydon (6'3", 265 lb, real
+;      dex data) at the same valid levels -> expect al=14 (WeightAbove44Pounds, the
 ;      two-byte weight-compare fail: 2650 tenths >> 441-tenth/44.1lb cutoff).
 ; Results land in `link_cups_test_results` (this file's own flat .bss, NOT
 ; GB WRAM -- avoids claiming any WRAM scratch address). No rendering; this
@@ -1483,12 +1483,12 @@ SPECIES_PIKACHU     equ 0x54
 
 section .bss
 align 4
-link_cups_test_results: resb 4         ; [0]=PokeCup pass [1]=PokeCup fail
-                                        ; [2]=PetitCup pass [3]=PetitCup fail
+link_cups_test_results: resb 4         ; [0]=CheckPokeCupRules pass [1]=CheckPokeCupRules fail
+                                        ; [2]=CheckPetitCupRules pass [3]=CheckPetitCupRules fail
 
 section .text
 RunLinkCupsTest:
-    ; --- scenario 1: PokeCup, valid team ---
+    ; --- scenario 1: CheckPokeCupRules, valid team ---
     mov byte [ebp + wPartyCount], 3
     mov byte [ebp + wPartySpecies + 0], SPECIES_RHYDON
     mov byte [ebp + wPartySpecies + 1], SPECIES_KANGASKHAN
@@ -1496,27 +1496,27 @@ RunLinkCupsTest:
     mov byte [ebp + wPartyMon1Level], 53
     mov byte [ebp + wPartyMon2Level], 52
     mov byte [ebp + wPartyMon3Level], 50
-    call PokeCup
+    call CheckPokeCupRules
     mov [link_cups_test_results + 0], al
 
-    ; --- scenario 2: PokeCup, mon1 level pushed above the L55 ceiling ---
+    ; --- scenario 2: CheckPokeCupRules, mon1 level pushed above the L55 ceiling ---
     mov byte [ebp + wPartyMon1Level], 60
-    call PokeCup
+    call CheckPokeCupRules
     mov [link_cups_test_results + 1], al
 
-    ; --- scenario 3: PetitCup, valid team of small real Pokemon ---
+    ; --- scenario 3: CheckPetitCupRules, valid team of small real Pokemon ---
     mov byte [ebp + wPartySpecies + 0], SPECIES_DIGLETT
     mov byte [ebp + wPartySpecies + 1], SPECIES_NIDORAN_F
     mov byte [ebp + wPartySpecies + 2], SPECIES_PIKACHU
     mov byte [ebp + wPartyMon1Level], 28
     mov byte [ebp + wPartyMon2Level], 27
     mov byte [ebp + wPartyMon3Level], 25
-    call PetitCup
+    call CheckPetitCupRules
     mov [link_cups_test_results + 2], al
 
-    ; --- scenario 4: PetitCup, mon3 = Rhydon (real dex weight 265lb >> 44lb) ---
+    ; --- scenario 4: CheckPetitCupRules, mon3 = Rhydon (real dex weight 265lb >> 44lb) ---
     mov byte [ebp + wPartySpecies + 2], SPECIES_RHYDON
-    call PetitCup
+    call CheckPetitCupRules
     mov [link_cups_test_results + 3], al
 
 .hang:

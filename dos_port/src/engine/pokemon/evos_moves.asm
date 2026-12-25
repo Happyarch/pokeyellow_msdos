@@ -590,7 +590,7 @@ Evolution_ReloadTilesetTilePatterns:
 ; ===========================================================================
 ; Func_3b079 / Func_3b0a2 / Func_3b10f — pret engine/pokemon/evos_moves.asm:384.
 ;
-; Referenced in pret by engine/menus/link_menu.asm PetitCup (the per-mon
+; Referenced in pret by engine/menus/link_menu.asm CheckPetitCupRules (the per-mon
 ; evolution-stage check), so the old "UNREFERENCED IN PRET" note on these is
 ; wrong. Together they answer "can the mon in wCurPartySpecies learn TM/HM
 ; [wTempTMHM], possibly after evolving?":

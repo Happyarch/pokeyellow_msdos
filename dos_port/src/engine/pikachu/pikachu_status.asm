@@ -3,7 +3,7 @@
 ; Starter-Pikachu identity / status predicates — faithful port of pret
 ; engine/pikachu/pikachu_status.asm.
 ;
-; A mon is "the player's starter Pikachu" iff species == STARTER_PIKACHU AND its
+; A mon is "the player's starter Pikachu" iff species == STARTER AND its
 ; OT id + OT name match the player's. These drive Yellow-specific behavior
 ; (Pikachu mood, follow sprite, cry, and evolution's THUNDER/THUNDERBOLT mood
 ; bump in LearnMoveFromLevelUp).
@@ -50,7 +50,7 @@ IsStarterPikachuAliveInOurParty:
     push esi
     inc al                          ; $FF sentinel -> 0 (Z)
     jz .noPlayerPikachu
-    cmp al, STARTER_PIKACHU + 1     ; al is species+1
+    cmp al, STARTER + 1     ; al is species+1
     jne .curMonNotPlayerPikachu
 
     mov esi, edx                    ; ld h,d / ld l,e  (hl = OTID ptr)
@@ -123,7 +123,7 @@ IsThisMonStarterPikachu:
     mov al, [ebp + wWhichPokemon]
     call AddNTimes                   ; esi = &mon[wWhichPokemon]
     mov al, [ebp + esi]              ; ld a, [hl]  (species)
-    cmp al, STARTER_PIKACHU
+    cmp al, STARTER
     jne .notPlayerPikachu
 
     add esi, wPartyMon1OTID - wPartyMon1  ; ld bc, off / add hl, bc  (+12)
@@ -247,7 +247,7 @@ IsSurfingStarterPikachuInParty:
     push esi
     inc al                          ; $FF sentinel -> 0 (Z)
     jz .noSurfingPlayerPikachu
-    cmp al, STARTER_PIKACHU + 1     ; cp STARTER_PIKACHU + 1
+    cmp al, STARTER + 1     ; cp STARTER + 1
     jne .curMonNotSurfingPlayerPikachu
 
     mov esi, edx                    ; ld h, d / ld l, e

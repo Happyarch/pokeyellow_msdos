@@ -6,17 +6,17 @@
 ;   ComputePikachuFacingDirection, SchedulePikachuSpawnForAfterText,
 ;   ClearPikachuSpriteStateData)
 ; - Transition hooks & tables (SetPikachuSpawnOutside, SetPikachuSpawnWarpPad,
-;   SetPikachuSpawnBackOutside, Pointer_fc64b, Pointer_fc653, Pointer_fc68e)
+;   SetPikachuSpawnBackOutside, PikachuSpawnBelowPlayerMapList, PikachuSpawnDelayedMapList, PikachuSpawnWarpPadMaps)
 ; - Spawn & visibility (SpawnPikachu_ / _SpawnPikachu, WillPikachuSpawnOnTheScreen,
-;   Func_fc745, Func_fc76a)
-; - 11-state follow state machine (PointerTable_fc710 and state handlers)
+;   PikachuFaceAwayFromPlayer, PikachuResumeFollowAfterPause)
+; - 11-state follow state machine (PikachuMovementStateTable and state handlers)
 ; - Step interpolation and pixel math (AddPikachuStepVector,
 ;   TryDoubleAddPikachuStepVectorToScreenPixelCoords,
 ;   DoubleAddPikachuStepVectorToScreenPixelCoords,
 ;   AddPikachuStepVectorToScreenPixelCoords, ResetPikachuStepVector,
 ;   GetPikachuWalkingAnimationSpeed, UpdatePikachuWalkingSprite)
-; - Follow command FIFO buffer (Func_fcc08, Func_fcc23, Func_fcc42, Func_fcc64,
-;   Func_fcc92, GetPikachuFollowCommand,
+; - Follow command FIFO buffer (QueuePikachuFollowCommand, CheckIfPikachuCanFollow, GetPlayerDirection, PikachuLedgeOrFishingDirection,
+;   GetNextPikachuFollowCommand, GetPikachuFollowCommand,
 ;   GetPikachuFollowCommandIfBufferSizeNonzero,
 ;   AreThereAtLeastTwoStepsInPikachuFollowCommandBuffer,
 ;   ComparePikachuHappinessTo80)
@@ -66,42 +66,42 @@ global CalculatePikachuSpawnCoordsAndFacing
 global CalculatePikachuPlacementCoords
 global CalculatePikachuFacingDirection
 global SetPikachuSpawnOutside
-global Pointer_fc64b
-global Pointer_fc653
+global PikachuSpawnBelowPlayerMapList
+global PikachuSpawnDelayedMapList
 global SetPikachuSpawnWarpPad
-global Pointer_fc68e
+global PikachuSpawnWarpPadMaps
 global SetPikachuSpawnBackOutside
 global SetPikachuOverworldStateFlag2
 global ResetPikachuOverworldStateFlag2
 global SpawnPikachu_
 global _SpawnPikachu
-global PointerTable_fc710
-global Func_fc745
-global Func_fc76a
-global Func_fc793
-global Func_fc7aa
-global Pointer_fc7e3
-global Func_fc803
+global PikachuMovementStateTable
+global PikachuFaceAwayFromPlayer
+global PikachuResumeFollowAfterPause
+global PikachuMovementState_RefreshAndFollow
+global PikachuMovementState_ProcessCommand
+global PikachuMovementCommandData
+global PikachuMovementState_Idle
 global CheckWalkAnimationDone
-global Func_fc835
-global Func_fc842
-global PointerTable_fc85a
-global Func_fc862
-global asm_fc87f
+global ResetPikachuToProcessCommandState
+global SelectRandomPikachuIdleAction
+global PikachuIdleActionTable
+global PikachuHop
+global PikachuMovementState_Hop
 global AdjustPikachuSpriteStatePixelOffsets
 global PikachuSpriteStatePixelOffsets
-global Func_fc8f8
-global asm_fc904
-global Func_fc92b
-global asm_fc937
-global Func_fc95d
-global asm_fc969
+global PikachuTwitch
+global PikachuMovementState_Twitch
+global PikachuLookSideToSide
+global PikachuMovementState_LookSideToSide
+global PikachuSpin
+global PikachuMovementState_Spin
 global NormalPikachuFollow
-global asm_fc9c3
+global PikachuMovementState_NormalFollow
 global FastPikachuFollow
-global asm_fc9ee
-global Func_fca0a
-global asm_fca1c
+global PikachuMovementState_FastFollow
+global PikachuDoubleStep
+global PikachuMovementState_DoubleStep
 global AddPikachuStepVector
 global TryDoubleAddPikachuStepVectorToScreenPixelCoords
 global DoubleAddPikachuStepVectorToScreenPixelCoords
@@ -109,7 +109,7 @@ global AddPikachuStepVectorToScreenPixelCoords
 global ResetPikachuStepVector
 global GetPikachuWalkingAnimationSpeed
 global UpdatePikachuWalkingSprite
-global Func_fcae2
+global HidePikachuIfOffScreen
 global IsPikachuRightNextToPlayer
 global GetPikachuFacingDirectionAndReturnToE
 global GetPikachuFacingDirection
@@ -118,11 +118,11 @@ global AppendPikachuFollowCommandToBuffer
 global RefreshPikachuFollow
 global ComputePikachuFollowCommand
 global CheckAbsoluteValueLessThan2
-global Func_fcc08
-global Func_fcc23
-global Func_fcc42
-global Func_fcc64
-global Func_fcc92
+global QueuePikachuFollowCommand
+global CheckIfPikachuCanFollow
+global GetPlayerDirection
+global PikachuLedgeOrFishingDirection
+global GetNextPikachuFollowCommand
 global ComputePikachuFacingDirection
 global GetPikachuFollowCommand
 global GetPikachuFollowCommandIfBufferSizeNonzero
@@ -346,13 +346,13 @@ SetPikachuSpawnOutside:
     cmp al, ROCK_TUNNEL_1F
     jz .rock_tunnel_1
     mov al, [ebp + wCurMap]
-    mov esi, Pointer_fc64b
-    sub esi, ebp                        ; Pass ESI so [ebp + esi] in Pikachu_IsInArray reads flat Pointer_fc64b
+    mov esi, PikachuSpawnBelowPlayerMapList
+    sub esi, ebp                        ; Pass ESI so [ebp + esi] in Pikachu_IsInArray reads flat PikachuSpawnBelowPlayerMapList
     call Pikachu_IsInArray
     jc .map_list_1
     mov al, [ebp + wCurMap]
-    mov esi, Pointer_fc653
-    sub esi, ebp                        ; Pass ESI so [ebp + esi] in Pikachu_IsInArray reads flat Pointer_fc653
+    mov esi, PikachuSpawnDelayedMapList
+    sub esi, ebp                        ; Pass ESI so [ebp + esi] in Pikachu_IsInArray reads flat PikachuSpawnDelayedMapList
     call Pikachu_IsInArray
     jnc .not_map_list_2
     mov al, [ebp + wSpritePlayerStateData1FacingDirection]
@@ -389,7 +389,7 @@ SetPikachuSpawnOutside:
     mov [ebp + wPikachuSpawnState], al
     ret
 
-Pointer_fc64b:
+PikachuSpawnBelowPlayerMapList:
     db VICTORY_ROAD_2F
     db ROUTE_7_GATE
     db ROUTE_8_GATE
@@ -399,7 +399,7 @@ Pointer_fc64b:
     db ROUTE_11_GATE_1F
     db 0xFF
 
-Pointer_fc653:
+PikachuSpawnDelayedMapList:
     db VIRIDIAN_FOREST_NORTH_GATE
     db CERULEAN_BADGE_HOUSE
     db CERULEAN_TRASHED_HOUSE
@@ -419,8 +419,8 @@ SetPikachuSpawnWarpPad:
     cmp al, VIRIDIAN_FOREST_SOUTH_GATE
     jz .viridian_forest_entrance
     mov al, [ebp + wCurMap]
-    mov esi, Pointer_fc68e
-    sub esi, ebp                        ; Pass ESI so [ebp + esi] in Pikachu_IsInArray reads flat Pointer_fc68e
+    mov esi, PikachuSpawnWarpPadMaps
+    sub esi, ebp                        ; Pass ESI so [ebp + esi] in Pikachu_IsInArray reads flat PikachuSpawnWarpPadMaps
     call Pikachu_IsInArray
     jc .in_array
     jmp .not_in_array
@@ -447,7 +447,7 @@ SetPikachuSpawnWarpPad:
     mov [ebp + wPikachuSpawnState], al
     ret
 
-Pointer_fc68e:
+PikachuSpawnWarpPadMaps:
     db VIRIDIAN_FOREST
     db SAFARI_ZONE_CENTER_REST_HOUSE
     db SAFARI_ZONE_WEST_REST_HOUSE
@@ -526,12 +526,12 @@ SpawnPikachu_:
     mov esi, wSpritePikachuStateData1MovementStatus - wSpritePikachuStateData1
     add esi, ebx
     test byte [ebp + esi], 0x80         ; bit 7, [hl]
-    jnz Func_fc745
+    jnz PikachuFaceAwayFromPlayer
     mov al, [ebp + wFontLoaded]
     test al, (1 << BIT_FONT_LOADED)
-    jnz Func_fc76a
+    jnz PikachuResumeFollowAfterPause
     call CheckPikachuFollowingPlayer
-    jnz Func_fc76a
+    jnz PikachuResumeFollowAfterPause
     mov al, [ebp + esi]
     and al, 0x7F
     cmp al, 10
@@ -539,24 +539,24 @@ SpawnPikachu_:
     xor al, al
 .valid:
     movzx eax, al
-    jmp [PointerTable_fc710 + eax*4]
+    jmp [PikachuMovementStateTable + eax*4]
 .ret:
     ret
 
 _SpawnPikachu:
     jmp SpawnPikachu_
 
-PointerTable_fc710:
-    dd Func_fc793
-    dd Func_fc7aa
-    dd Func_fc803
-    dd asm_fc9c3
-    dd asm_fca1c
-    dd asm_fc9ee
-    dd asm_fc87f
-    dd asm_fc904
-    dd asm_fc937
-    dd asm_fc969
+PikachuMovementStateTable:
+    dd PikachuMovementState_RefreshAndFollow
+    dd PikachuMovementState_ProcessCommand
+    dd PikachuMovementState_Idle
+    dd PikachuMovementState_NormalFollow
+    dd PikachuMovementState_DoubleStep
+    dd PikachuMovementState_FastFollow
+    dd PikachuMovementState_Hop
+    dd PikachuMovementState_Twitch
+    dd PikachuMovementState_LookSideToSide
+    dd PikachuMovementState_Spin
     dd .nop
 
 .nop:
@@ -586,9 +586,9 @@ TrySpawnPikachu:
     ret
 
 ; ===========================================================================
-; Func_fc745 — pret pikachu_follow.asm:Func_fc745
+; PikachuFaceAwayFromPlayer — pret pikachu_follow.asm:PikachuFaceAwayFromPlayer
 ; ===========================================================================
-Func_fc745:
+PikachuFaceAwayFromPlayer:
     mov esi, wSpritePikachuStateData1MovementStatus - wSpritePikachuStateData1
     add esi, ebx
     and byte [ebp + esi], ~0x80         ; res 7, [hl]
@@ -612,9 +612,9 @@ Func_fc745:
     ret
 
 ; ===========================================================================
-; Func_fc76a — pret pikachu_follow.asm:Func_fc76a
+; PikachuResumeFollowAfterPause — pret pikachu_follow.asm:PikachuResumeFollowAfterPause
 ; ===========================================================================
-Func_fc76a:
+PikachuResumeFollowAfterPause:
     xor al, al
     mov esi, wSpritePikachuStateData1IntraAnimFrameCounter - wSpritePikachuStateData1
     add esi, ebx
@@ -638,9 +638,9 @@ Func_fc76a:
     ret
 
 ; ===========================================================================
-; Func_fc793 — pret pikachu_follow.asm:Func_fc793 (State 0)
+; PikachuMovementState_RefreshAndFollow — pret pikachu_follow.asm:PikachuMovementState_RefreshAndFollow (State 0)
 ; ===========================================================================
-Func_fc793:
+PikachuMovementState_RefreshAndFollow:
     call RefreshPikachuFollow
     push ebx
     movzx esi, byte [ebp + hCurrentSpriteOffset]
@@ -654,29 +654,29 @@ Func_fc793:
     ret
 
 ; ===========================================================================
-; Func_fc7aa — pret pikachu_follow.asm:Func_fc7aa (State 1)
+; PikachuMovementState_ProcessCommand — pret pikachu_follow.asm:PikachuMovementState_ProcessCommand (State 1)
 ; ===========================================================================
-Func_fc7aa:
-    call Func_fcc92
-    jc Func_fc803
+PikachuMovementState_ProcessCommand:
+    call GetNextPikachuFollowCommand
+    jc PikachuMovementState_Idle
     dec al                              ; 0-based command index
     movzx edx, al
     shl edx, 2                          ; index * 4
-    mov al, [Pointer_fc7e3 + edx]
+    mov al, [PikachuMovementCommandData + edx]
     mov [ebp + ebx + SPRITESTATEDATA1_FACINGDIRECTION], al
-    mov al, [Pointer_fc7e3 + edx + 1]
+    mov al, [PikachuMovementCommandData + edx + 1]
     mov [ebp + ebx + SPRITESTATEDATA1_XSTEPVECTOR], al
-    mov al, [Pointer_fc7e3 + edx + 2]
+    mov al, [PikachuMovementCommandData + edx + 2]
     mov [ebp + ebx + SPRITESTATEDATA1_YSTEPVECTOR], al
-    mov al, [Pointer_fc7e3 + edx + 3]
+    mov al, [PikachuMovementCommandData + edx + 3]
     mov [ebp + ebx + SPRITESTATEDATA1_MOVEMENTSTATUS], al
     cmp al, 0x04
-    jz Func_fca0a
+    jz PikachuDoubleStep
     call AreThereAtLeastTwoStepsInPikachuFollowCommandBuffer
     jc FastPikachuFollow
     jmp NormalPikachuFollow
 
-Pointer_fc7e3:
+PikachuMovementCommandData:
     db  0,  0,  1,  3
     db  4,  0, -1,  3
     db  8, -1,  0,  3
@@ -687,10 +687,10 @@ Pointer_fc7e3:
     db 12,  1,  0,  4
 
 ; ===========================================================================
-; Func_fc803 — pret pikachu_follow.asm:Func_fc803 (State 2)
+; PikachuMovementState_Idle — pret pikachu_follow.asm:PikachuMovementState_Idle (State 2)
 ; ===========================================================================
-Func_fc803:
-    call Func_fcae2
+PikachuMovementState_Idle:
+    call HidePikachuIfOffScreen
     jc .ret
     mov esi, (wSpriteStateData2 + SPRITESTATEDATA2_WALKANIMCOUNTER) - wSpriteStateData1
     add esi, ebx
@@ -700,7 +700,7 @@ Func_fc803:
     call GetPikachuFollowCommand
     pop esi
     cmp al, 0x05
-    jae Func_fc842
+    jae SelectRandomPikachuIdleAction
     mov byte [ebp + esi], 0x20
     call Random
     and al, 0x0C
@@ -729,9 +729,9 @@ CheckWalkAnimationDone:
     ret
 
 ; ===========================================================================
-; Func_fc835 — pret pikachu_follow.asm:Func_fc835
+; ResetPikachuToProcessCommandState — pret pikachu_follow.asm:ResetPikachuToProcessCommandState
 ; ===========================================================================
-Func_fc835:
+ResetPikachuToProcessCommandState:
     mov esi, (wSpriteStateData2 + SPRITESTATEDATA2_WALKANIMCOUNTER) - wSpriteStateData1
     add esi, ebx
     mov byte [ebp + esi], 0x10
@@ -741,27 +741,27 @@ Func_fc835:
     ret
 
 ; ===========================================================================
-; Func_fc842 — pret pikachu_follow.asm:Func_fc842
+; SelectRandomPikachuIdleAction — pret pikachu_follow.asm:SelectRandomPikachuIdleAction
 ; ===========================================================================
-Func_fc842:
+SelectRandomPikachuIdleAction:
     push eax
     call Random
     mov al, [ebp + hRandomAdd]
     and al, 0x03
     movzx edx, al
     pop eax
-    jmp [PointerTable_fc85a + edx*4]
+    jmp [PikachuIdleActionTable + edx*4]
 
-PointerTable_fc85a:
-    dd Func_fc862
-    dd Func_fc8f8
-    dd Func_fc92b
-    dd Func_fc95d
+PikachuIdleActionTable:
+    dd PikachuHop
+    dd PikachuTwitch
+    dd PikachuLookSideToSide
+    dd PikachuSpin
 
 ; ===========================================================================
-; Func_fc862 & asm_fc87f & AdjustPikachuSpriteStatePixelOffsets — pret pikachu_follow.asm (State 6)
+; PikachuHop & PikachuMovementState_Hop & AdjustPikachuSpriteStatePixelOffsets — pret pikachu_follow.asm (State 6)
 ; ===========================================================================
-Func_fc862:
+PikachuHop:
     dec al
     add al, al
     add al, al
@@ -778,7 +778,7 @@ Func_fc862:
     mov esi, (wSpriteStateData2 + SPRITESTATEDATA2_WALKANIMCOUNTER) - wSpriteStateData1
     add esi, ebx
     mov byte [ebp + esi], 0x11
-asm_fc87f:
+PikachuMovementState_Hop:
     mov dl, [ebp + wPikachuSpriteStateYPixelOffset]   ; e
     mov dh, [ebp + wPikachuSpriteStateXPixelOffset]   ; d
     call CheckWalkAnimationDone
@@ -807,7 +807,7 @@ asm_fc87f:
 
     dec byte [ebp + esi]
     jnz .ret
-    jmp Func_fc835
+    jmp ResetPikachuToProcessCommandState
 .ret:
     ret
 
@@ -818,7 +818,7 @@ AdjustPikachuSpriteStatePixelOffsets:
     mov al, [ebp + ebx + SPRITESTATEDATA1_XPIXELS]
     sub al, dh
     mov [ebp + ebx + SPRITESTATEDATA1_XPIXELS], al
-    jmp Func_fc835
+    jmp ResetPikachuToProcessCommandState
 
 PikachuSpriteStatePixelOffsets:
     db  0,  0
@@ -840,18 +840,18 @@ PikachuSpriteStatePixelOffsets:
     db  0,  0
 
 ; ===========================================================================
-; Func_fc8f8 & asm_fc904 — pret pikachu_follow.asm (State 7)
+; PikachuTwitch & PikachuMovementState_Twitch — pret pikachu_follow.asm (State 7)
 ; ===========================================================================
-Func_fc8f8:
+PikachuTwitch:
     mov esi, wSpritePikachuStateData1MovementStatus - wSpritePikachuStateData1
     add esi, ebx
     mov byte [ebp + esi], 0x07
     mov esi, (wSpriteStateData2 + SPRITESTATEDATA2_WALKANIMCOUNTER) - wSpriteStateData1
     add esi, ebx
     mov byte [ebp + esi], 0x30
-asm_fc904:
+PikachuMovementState_Twitch:
     call CheckWalkAnimationDone
-    jc Func_fc835
+    jc ResetPikachuToProcessCommandState
     call SetPikachuOverworldStateFlag2
     mov esi, wSpritePikachuStateData1IntraAnimFrameCounter - wSpritePikachuStateData1
     add esi, ebx
@@ -873,23 +873,23 @@ asm_fc904:
     add esi, ebx
     dec byte [ebp + esi]
     jnz .ret
-    jmp Func_fc835
+    jmp ResetPikachuToProcessCommandState
 .ret:
     ret
 
 ; ===========================================================================
-; Func_fc92b & asm_fc937 — pret pikachu_follow.asm (State 8)
+; PikachuLookSideToSide & PikachuMovementState_LookSideToSide — pret pikachu_follow.asm (State 8)
 ; ===========================================================================
-Func_fc92b:
+PikachuLookSideToSide:
     mov esi, (wSpriteStateData2 + SPRITESTATEDATA2_WALKANIMCOUNTER) - wSpriteStateData1
     add esi, ebx
     mov byte [ebp + esi], 0x20
     mov esi, wSpritePikachuStateData1MovementStatus - wSpritePikachuStateData1
     add esi, ebx
     mov byte [ebp + esi], 0x08
-asm_fc937:
+PikachuMovementState_LookSideToSide:
     call CheckWalkAnimationDone
-    jc Func_fc835
+    jc ResetPikachuToProcessCommandState
     call SetPikachuOverworldStateFlag2
     mov esi, wSpritePikachuStateData1IntraAnimFrameCounter - wSpritePikachuStateData1
     add esi, ebx
@@ -910,23 +910,23 @@ asm_fc937:
     add esi, ebx
     dec byte [ebp + esi]
     jnz .ret
-    jmp Func_fc835
+    jmp ResetPikachuToProcessCommandState
 .ret:
     ret
 
 ; ===========================================================================
-; Func_fc95d & asm_fc969 — pret pikachu_follow.asm (State 9)
+; PikachuSpin & PikachuMovementState_Spin — pret pikachu_follow.asm (State 9)
 ; ===========================================================================
-Func_fc95d:
+PikachuSpin:
     mov esi, (wSpriteStateData2 + SPRITESTATEDATA2_WALKANIMCOUNTER) - wSpriteStateData1
     add esi, ebx
     mov byte [ebp + esi], 0x20
     mov esi, wSpritePikachuStateData1MovementStatus - wSpritePikachuStateData1
     add esi, ebx
     mov byte [ebp + esi], 0x09
-asm_fc969:
+PikachuMovementState_Spin:
     call CheckWalkAnimationDone
-    jc Func_fc835
+    jc ResetPikachuToProcessCommandState
     call SetPikachuOverworldStateFlag2
     mov esi, wSpritePikachuStateData1IntraAnimFrameCounter - wSpritePikachuStateData1
     add esi, ebx
@@ -948,7 +948,7 @@ asm_fc969:
     add esi, ebx
     dec byte [ebp + esi]
     jnz .ret
-    jmp Func_fc835
+    jmp ResetPikachuToProcessCommandState
 .ret:
     ret
 
@@ -984,7 +984,7 @@ asm_fc969:
 .Facings_End: equ $ - 1
 
 ; ===========================================================================
-; NormalPikachuFollow & asm_fc9c3 — pret pikachu_follow.asm (State 3)
+; NormalPikachuFollow & PikachuMovementState_NormalFollow — pret pikachu_follow.asm (State 3)
 ; ===========================================================================
 NormalPikachuFollow:
     mov esi, (wSpriteStateData2 + SPRITESTATEDATA2_WALKANIMCOUNTER) - wSpriteStateData1
@@ -994,7 +994,7 @@ NormalPikachuFollow:
     add esi, ebx
     mov byte [ebp + esi], 0x03
     call AddPikachuStepVector
-asm_fc9c3:
+PikachuMovementState_NormalFollow:
     call TryDoubleAddPikachuStepVectorToScreenPixelCoords
     call GetPikachuWalkingAnimationSpeed
     call UpdatePikachuWalkingSprite
@@ -1011,7 +1011,7 @@ asm_fc9c3:
     ret
 
 ; ===========================================================================
-; FastPikachuFollow & asm_fc9ee — pret pikachu_follow.asm (State 5)
+; FastPikachuFollow & PikachuMovementState_FastFollow — pret pikachu_follow.asm (State 5)
 ; ===========================================================================
 FastPikachuFollow:
     mov esi, (wSpriteStateData2 + SPRITESTATEDATA2_WALKANIMCOUNTER) - wSpriteStateData1
@@ -1021,7 +1021,7 @@ FastPikachuFollow:
     add esi, ebx
     mov byte [ebp + esi], 0x05
     call AddPikachuStepVector
-asm_fc9ee:
+PikachuMovementState_FastFollow:
     call DoubleAddPikachuStepVectorToScreenPixelCoords
     call GetPikachuWalkingAnimationSpeed
     call UpdatePikachuWalkingSprite
@@ -1038,9 +1038,9 @@ asm_fc9ee:
     ret
 
 ; ===========================================================================
-; Func_fca0a & asm_fca1c — pret pikachu_follow.asm (State 4)
+; PikachuDoubleStep & PikachuMovementState_DoubleStep — pret pikachu_follow.asm (State 4)
 ; ===========================================================================
-Func_fca0a:
+PikachuDoubleStep:
     mov esi, (wSpriteStateData2 + SPRITESTATEDATA2_WALKANIMCOUNTER) - wSpriteStateData1
     add esi, ebx
     mov byte [ebp + esi], 0x08
@@ -1049,7 +1049,7 @@ Func_fca0a:
     mov byte [ebp + esi], 0x04
     call AddPikachuStepVector
     call AddPikachuStepVector
-asm_fca1c:
+PikachuMovementState_DoubleStep:
     call DoubleAddPikachuStepVectorToScreenPixelCoords
     call GetPikachuWalkingAnimationSpeed
     call UpdatePikachuWalkingSprite
@@ -1173,7 +1173,7 @@ UpdatePikachuWalkingSprite:
     mov al, [ebp + wFontLoaded]
     test al, (1 << BIT_FONT_LOADED)
     jz .normal_get_sprite_index
-    call Func_fcae2
+    call HidePikachuIfOffScreen
     jc .ret
     jmp .load_sprite_index
 
@@ -1204,9 +1204,9 @@ UpdatePikachuWalkingSprite:
     ret
 
 ; ===========================================================================
-; Func_fcae2 — pret pikachu_follow.asm:Func_fcae2
+; HidePikachuIfOffScreen — pret pikachu_follow.asm:HidePikachuIfOffScreen
 ; ===========================================================================
-Func_fcae2:
+HidePikachuIfOffScreen:
     mov esi, (wSpriteStateData2 + SPRITESTATEDATA2_MAPY) - wSpriteStateData1
     add esi, ebx
     mov al, [ebp + wYCoord]
@@ -1457,30 +1457,30 @@ CheckAbsoluteValueLessThan2:
     ret
 
 ; ===========================================================================
-; Func_fcc08 — pret pikachu_follow.asm:Func_fcc08
+; QueuePikachuFollowCommand — pret pikachu_follow.asm:QueuePikachuFollowCommand
 ; ===========================================================================
-Func_fcc08:
-    call Func_fcc23
+QueuePikachuFollowCommand:
+    call CheckIfPikachuCanFollow
     jnc .ret
     mov al, [ebp + wMovementFlags]
     test al, (1 << BIT_LEDGE_OR_FISHING)
     jnz .asm_fcc1b
-    call Func_fcc42
+    call GetPlayerDirection
     jc .ret
     call AppendPikachuFollowCommandToBuffer
     ret
 
 .asm_fcc1b:
-    call Func_fcc64
+    call PikachuLedgeOrFishingDirection
     jc .ret
     call AppendPikachuFollowCommandToBuffer
 .ret:
     ret
 
 ; ===========================================================================
-; Func_fcc23 — pret pikachu_follow.asm:Func_fcc23
+; CheckIfPikachuCanFollow — pret pikachu_follow.asm:CheckIfPikachuCanFollow
 ; ===========================================================================
-Func_fcc23:
+CheckIfPikachuCanFollow:
     test byte [ebp + wPikachuOverworldStateFlags], 0x20  ; bit 5
     jnz .asm_fcc40
     test byte [ebp + wPikachuOverworldStateFlags], 0x80  ; bit 7
@@ -1498,9 +1498,9 @@ Func_fcc23:
     ret
 
 ; ===========================================================================
-; Func_fcc42 — pret pikachu_follow.asm:Func_fcc42
+; GetPlayerDirection — pret pikachu_follow.asm:GetPlayerDirection
 ; ===========================================================================
-Func_fcc42:
+GetPlayerDirection:
     mov al, [ebp + wPlayerDirection]
     test al, (1 << PLAYER_DIR_BIT_UP)
     jnz .asm_fcc58
@@ -1534,9 +1534,9 @@ Func_fcc42:
     ret
 
 ; ===========================================================================
-; Func_fcc64 — pret pikachu_follow.asm:Func_fcc64
+; PikachuLedgeOrFishingDirection — pret pikachu_follow.asm:PikachuLedgeOrFishingDirection
 ; ===========================================================================
-Func_fcc64:
+PikachuLedgeOrFishingDirection:
     test byte [ebp + wPikachuOverworldStateFlags], 0x40 ; bit 6
     jz .asm_fcc6e
     and byte [ebp + wPikachuOverworldStateFlags], ~0x40 ; res 6
@@ -1578,9 +1578,9 @@ Func_fcc64:
     ret
 
 ; ===========================================================================
-; Func_fcc92 — pret pikachu_follow.asm:Func_fcc92
+; GetNextPikachuFollowCommand — pret pikachu_follow.asm:GetNextPikachuFollowCommand
 ; ===========================================================================
-Func_fcc92:
+GetNextPikachuFollowCommand:
     mov esi, wPikachuFollowCommandBufferSize
     mov al, [ebp + esi]
     cmp al, 0xFF

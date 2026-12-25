@@ -52,8 +52,8 @@ section .data
 ; are the payload labels the generator emits. pret uses dw (bank-relative);
 ; the port uses dd (flat DPMI linear).
 BGMapAttributesPointers:
-    dd BGMapAttributes_Unknown1
-    dd BGMapAttributes_Unknown2
+    dd BGMapAttributes_PikachusBeachTitle
+    dd BGMapAttributes_PikachusPortrait
     dd BGMapAttributes_GameFreakIntro
     dd BGMapAttributes_TrainerCard
     dd BGMapAttributes_PartyMenu
@@ -64,7 +64,7 @@ BGMapAttributesPointers:
     dd BGMapAttributes_StatusScreen
     dd BGMapAttributes_Battle
     dd BGMapAttributes_WholeScreen
-    dd BGMapAttributes_Unknown13
+    dd BGMapAttributes_ShakeEnemyHUD
 
 section .bss
 ; The ACTIVE attribute plane, and why it has to persist.

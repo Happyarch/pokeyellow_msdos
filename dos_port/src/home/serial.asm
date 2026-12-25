@@ -18,19 +18,19 @@
 ; GB's no-partner terminations all live in the CALLERS (CableClubNPC's
 ; 90-frame race, LinkMenu's b=$78 loop). With no partner the primitives'
 ; own wait loops have no exit (hSerialReceivedNewData is interrupt-set;
-; wUnknownSerialCounter_cc47 is zeroed = disabled by LinkMenu's sites), so each
+; wLinkTimeoutFrames is zeroed = disabled by LinkMenu's sites), so each
 ; exchange primitive takes an annotated no-link escape hatch at entry
 ; (NetHAL_LinkAlive, ZF=1 = dead) that reproduces the documented stub
 ; contract and keeps the menus on pret TERMINAL paths:
 ;
-;   Serial_ExchangeByte              -> AL := $c0   (Func_f531b: two equal
+;   Serial_ExchangeByte              -> AL := $c0   (Colosseum2Menu: two equal
 ;       reads, hi nybble $c0, low nybble 0 = "partner pressed nothing")
 ;   Serial_ExchangeLinkMenuSelection -> receive buffer[0..1] := $d0 (same
 ;       shape one nybble up, for LinkMenu's $d0 gate)
 ;   Serial_ExchangeNybble            -> wSerialExchangeNybbleReceiveData := $ff
 ;       ("no response" — LinkMenu's COLOSSEUM2 b=$78 counter expires)
 ;   Serial_SyncAndExchangeNybble     -> wSerialSyncAndExchangeNybbleReceiveData
-;       := $ff (Func_f531b reads it as wLinkMenuSelectionReceiveBuffer ->
+;       := $ff (Colosseum2Menu reads it as wLinkMenuSelectionReceiveBuffer ->
 ;       remote-ineligible -> redraw/retry path)
 ;   Serial_ExchangeBytes             -> immediate return, buffers untouched
 ;       when no link session is up (e.g. a dead mid-block exchange); the
@@ -58,8 +58,8 @@ global Serial
 global Serial_ExchangeBytes
 global Serial_ExchangeByte
 global WaitLoop_15Iterations
-global IsUnknownCounterZero
-global SetUnknownCounterToFFFF
+global CheckLinkTimeoutFramesNonzero
+global SerialDisconnected
 global Serial_ExchangeLinkMenuSelection
 global Serial_PrintWaitingTextAndSyncAndExchangeNybble
 global Serial_SyncAndExchangeNybble
@@ -204,7 +204,7 @@ Serial_ExchangeBytes:
 ;      (only read on the frame-paced no-data resend tail, as in pret).
 ; Out: AL = the exchanged byte (or the no-partner contract byte).
 ;
-; DEVIATION{class=HAL; pret=home/serial.asm:Serial_ExchangeByte; behavior=returns AL=$c0 immediately when no link session is up at entry or when it dies mid-wait instead of continuing the wait loop, and the wait loop polls NetHAL_Pump because delivery is pump-driven rather than interrupt-driven; evidence=hSerialReceivedNewData is only ever set by the Serial delivery handler so with no partner the loop has no exit, and the $c0 contract is the measured serial_stubs value that keeps Func_f531b's two-read gate on its pret terminal path; lifetime=permanent no-partner boundary alongside live transports from Stage 2}
+; DEVIATION{class=HAL; pret=home/serial.asm:Serial_ExchangeByte; behavior=returns AL=$c0 immediately when no link session is up at entry or when it dies mid-wait instead of continuing the wait loop, and the wait loop polls NetHAL_Pump because delivery is pump-driven rather than interrupt-driven; evidence=hSerialReceivedNewData is only ever set by the Serial delivery handler so with no partner the loop has no exit, and the $c0 contract is the measured serial_stubs value that keeps Colosseum2Menu's two-read gate on its pret terminal path; lifetime=permanent no-partner boundary alongside live transports from Stage 2}
 ; ---------------------------------------------------------------------------
 Serial_ExchangeByte:
     call NetHAL_LinkAlive
@@ -228,19 +228,19 @@ Serial_ExchangeByte:
     mov al, [ebp + hSerialConnectionStatus]
     cmp al, USING_EXTERNAL_CLOCK
     jne .doNotIncrementUnknownCounter
-    call IsUnknownCounterZero
+    call CheckLinkTimeoutFramesNonzero
     jz .doNotIncrementUnknownCounter
     call WaitLoop_15Iterations
     push esi                        ; push hl
-    ; ld hl,wUnknownSerialCounter_cc47+1 / inc [hl] / jr nz / dec hl / inc [hl]
-    inc byte [ebp + wUnknownSerialCounter_cc47 + 1]
+    ; ld hl,wLinkTimeoutFrames+1 / inc [hl] / jr nz / dec hl / inc [hl]
+    inc byte [ebp + wLinkTimeoutFrames + 1]
     jnz .noCarry
-    inc byte [ebp + wUnknownSerialCounter_cc47]
+    inc byte [ebp + wLinkTimeoutFrames]
 .noCarry:
     pop esi                         ; pop hl
-    call IsUnknownCounterZero
+    call CheckLinkTimeoutFramesNonzero
     jnz .loop
-    jmp SetUnknownCounterToFFFF     ; watchdog expiry: return through it (A=$ff)
+    jmp SerialDisconnected     ; watchdog expiry: return through it (A=$ff)
 .doNotIncrementUnknownCounter:
     mov al, [ebp + GB_IE]           ; ldh a,[rIE] — virtual, Init writes $0d,
                                     ; cable_club.asm narrows it to IE_SERIAL
@@ -282,20 +282,20 @@ Serial_ExchangeByte:
     je .gotNoData
     ret                             ; ret nz — AL = the received byte
 .gotNoData:
-    call IsUnknownCounterZero
+    call CheckLinkTimeoutFramesNonzero
     jz .done
     push esi                        ; push hl
-    ; 16-bit borrow-chain decrement of wUnknownSerialCounter_cc47, byte order as pret
-    mov al, [ebp + wUnknownSerialCounter_cc47 + 1]
+    ; 16-bit borrow-chain decrement of wLinkTimeoutFrames, byte order as pret
+    mov al, [ebp + wLinkTimeoutFrames + 1]
     dec al
-    mov [ebp + wUnknownSerialCounter_cc47 + 1], al
+    mov [ebp + wLinkTimeoutFrames + 1], al
     inc al                          ; original value; Z = it was 0 -> borrow
     jnz .noBorrow
-    dec byte [ebp + wUnknownSerialCounter_cc47]
+    dec byte [ebp + wLinkTimeoutFrames]
 .noBorrow:
     pop esi                         ; pop hl
-    call IsUnknownCounterZero
-    jz SetUnknownCounterToFFFF      ; jr z — returns through it (A=$ff)
+    call CheckLinkTimeoutFramesNonzero
+    jz SerialDisconnected      ; jr z — returns through it (A=$ff)
 .done:
     mov al, [ebp + GB_IE]
     and al, IE_SERIAL | IE_TIMER | IE_STAT | IE_VBLANK
@@ -306,7 +306,7 @@ Serial_ExchangeByte:
 .framePacedResend:
     ; frame-paced mode: re-stage the caller's send byte and retry next frame.
     ; HL is 16-bit on the GB; ESI can hold a flat pointer at this incidental
-    ; read (Func_f531b's context), so clamp the read to the GB 64K domain —
+    ; read (Colosseum2Menu's context), so clamp the read to the GB 64K domain —
     ; the 16-bit wrap IS pret's bound (see "Preserve Counter WIDTH").
     push esi
     and esi, 0xFFFF
@@ -330,24 +330,24 @@ WaitLoop_15Iterations:
     ret
 
 ; ---------------------------------------------------------------------------
-; IsUnknownCounterZero — pret home/serial.asm:187.
-; Out: ZF=1 (and AL=0) iff both bytes of wUnknownSerialCounter_cc47 are zero.
+; CheckLinkTimeoutFramesNonzero — pret home/serial.asm:187.
+; Out: ZF=1 (and AL=0) iff both bytes of wLinkTimeoutFrames are zero.
 ; ---------------------------------------------------------------------------
-IsUnknownCounterZero:
+CheckLinkTimeoutFramesNonzero:
     push esi                        ; push hl (mirrors pret; esi untouched here)
-    mov al, [ebp + wUnknownSerialCounter_cc47]
-    or al, [ebp + wUnknownSerialCounter_cc47 + 1]
+    mov al, [ebp + wLinkTimeoutFrames]
+    or al, [ebp + wLinkTimeoutFrames + 1]
     pop esi
     ret
 
 ; ---------------------------------------------------------------------------
-; SetUnknownCounterToFFFF — pret home/serial.asm:196. A is always 0 on entry;
+; SerialDisconnected — pret home/serial.asm:196. A is always 0 on entry;
 ; returns A=$ff with both counter bytes $ff.
 ; ---------------------------------------------------------------------------
-SetUnknownCounterToFFFF:
+SerialDisconnected:
     dec al
-    mov [ebp + wUnknownSerialCounter_cc47], al
-    mov [ebp + wUnknownSerialCounter_cc47 + 1], al
+    mov [ebp + wLinkTimeoutFrames], al
+    mov [ebp + wLinkTimeoutFrames + 1], al
     ret
 
 ; ---------------------------------------------------------------------------
@@ -400,13 +400,13 @@ Serial_PrintWaitingTextAndSyncAndExchangeNybble:
 ; ---------------------------------------------------------------------------
 ; Serial_SyncAndExchangeNybble — pret home/serial.asm:235.
 ; Rendezvous: repeat Serial_ExchangeNybble until the partner's nybble arrives
-; (wUnknownSerialCounter_cc47, when armed, bounds the wait), then drain 10 + 10
+; (wLinkTimeoutFrames, when armed, bounds the wait), then drain 10 + 10
 ; frames and publish the result to wSerialSyncAndExchangeNybbleReceiveData.
 ; The drain loops stay as LOCAL frame delays (game feel); they generate no
 ; wire traffic beyond the nybble re-sends, exactly as pret paces them.
 ; (Non-VC branch: b=10; the _YELLOW_VC vc_patch 26-frame variants are VC-only.)
 ;
-; DEVIATION{class=HAL; pret=home/serial.asm:Serial_SyncAndExchangeNybble; behavior=writes $ff to wSerialSyncAndExchangeNybbleReceiveData and returns when no link session is up at entry or when it dies mid-rendezvous instead of continuing the rendezvous loop; evidence=with no partner the nybble never arrives and LinkMenu's call sites zero wUnknownSerialCounter_cc47 which disables the bounding watchdog so loop1 has no exit, and $ff is the measured serial_stubs value that routes Func_f531b to its remote-ineligible retry path; lifetime=permanent no-partner boundary alongside live transports from Stage 2}
+; DEVIATION{class=HAL; pret=home/serial.asm:Serial_SyncAndExchangeNybble; behavior=writes $ff to wSerialSyncAndExchangeNybbleReceiveData and returns when no link session is up at entry or when it dies mid-rendezvous instead of continuing the rendezvous loop; evidence=with no partner the nybble never arrives and LinkMenu's call sites zero wLinkTimeoutFrames which disables the bounding watchdog so loop1 has no exit, and $ff is the measured serial_stubs value that routes Colosseum2Menu to its remote-ineligible retry path; lifetime=permanent no-partner boundary alongside live transports from Stage 2}
 ; ---------------------------------------------------------------------------
 Serial_SyncAndExchangeNybble:
     call NetHAL_LinkAlive
@@ -417,17 +417,17 @@ Serial_SyncAndExchangeNybble:
     jz .noLink                      ; through the no-partner hatch
     call Serial_ExchangeNybble
     call DelayFrame
-    call IsUnknownCounterZero
+    call CheckLinkTimeoutFramesNonzero
     jz .next1
     push esi                        ; push hl
-    ; ld hl,wUnknownSerialCounter_cc47+1 / dec [hl] / jr nz / dec hl / dec [hl]
-    dec byte [ebp + wUnknownSerialCounter_cc47 + 1]
+    ; ld hl,wLinkTimeoutFrames+1 / dec [hl] / jr nz / dec hl / dec [hl]
+    dec byte [ebp + wLinkTimeoutFrames + 1]
     jnz .next2
-    dec byte [ebp + wUnknownSerialCounter_cc47]
+    dec byte [ebp + wLinkTimeoutFrames]
     jnz .next2
     pop esi                         ; pop hl
     xor al, al
-    jmp SetUnknownCounterToFFFF     ; watchdog expiry: return through it
+    jmp SerialDisconnected     ; watchdog expiry: return through it
 .next2:
     pop esi                         ; pop hl
 .next1:

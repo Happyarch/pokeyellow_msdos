@@ -200,7 +200,7 @@ PalletTownPikachuBattleScript:
     mov byte [ebp + wJoyIgnore], PAD_SELECT | PAD_START | PAD_CTRL_PAD
     mov byte [ebp + wListScrollOffset], 0
     mov byte [ebp + wBattleType], BATTLE_TYPE_PIKACHU
-    mov byte [ebp + wCurOpponent], STARTER_PIKACHU
+    mov byte [ebp + wCurOpponent], STARTER
     mov byte [ebp + wCurEnemyLevel], 5
     mov byte [ebp + wPalletTownCurScript], SCRIPT_PALLETTOWN_AFTER_PIKACHU_BATTLE
     ret

@@ -985,8 +985,9 @@
 %define wSerialExchangeNybbleReceiveData 0xD78C   ; wram.asm:439 (db)
 %define wLinkMenuSelectionSendBuffer 0xD790   ; wram.asm:428 (dw)
 %define wSerialExchangeNybbleSendData 0xD790   ; wram.asm:442 (db; aliases send buf)
-%define wUnknownSerialCounter_cc47   0xD795   ; wram.asm:441 (dw; aliases wEnteringCableClub)
-%define wUnknownSerialCounter        wUnknownSerialCounter_cc47 ; backwards-compatibility alias
+%define wLinkTimeoutFrames           0xD795   ; wram.asm:441 (dw; aliases wEnteringCableClub)
+%define wUnknownSerialCounter_cc47   wLinkTimeoutFrames ; backwards-compatibility alias
+%define wUnknownSerialCounter        wLinkTimeoutFrames ; backwards-compatibility alias
 %define wEnteringCableClub           0xD795   ; wram.asm:430 (db; sym 00:cc47)
 %define wLinkTimeoutCounter          0xD795   ; wram.asm:435 (db; pret declares it on the same byte as wEnteringCableClub — cable_club_npc.asm's establish-timeout counter)
 %define wUnusedLinkMenuByte          0xD885   ; wram.asm:754 (db; was worker 0xCC83)
@@ -1704,8 +1705,9 @@
 %define wNumberOfWarps               0xE17B   ; wNumberOfWarps
 %define wWarpEntries                 0xE17C   ; wWarpEntries (MAX_WARP_EVENTS * 4 bytes max)
 %define wDestinationWarpID           0xE1FC   ; pret alias of wDestinationWarpID
-%define wUnknownSerialFlag_d498      0xE266   ; GB-Stadium-link flag; restricts Sleep counter reroll range when set (0 on real HW/this port, pret ram/wram.asm:2081 $D498)
-%define wUnknownSerialFlag_d499      wUnknownSerialFlag_d498 ; alias
+%define wChosenColosseum2Cup         0xE266   ; Colosseum 2 cup flag; adjusts Sleep/Blizzard rules when set (0 on real HW/this port, pret ram/wram.asm:2081 $D498)
+%define wUnknownSerialFlag_d498      wChosenColosseum2Cup ; backwards-compatibility alias
+%define wUnknownSerialFlag_d499      wChosenColosseum2Cup ; alias
 %define wPrinterConnectionOpen       0xE267   ; wram.asm:2090 (db; bit 0 routes the Serial ISR to PrinterSerial__ — retained dead branch in the port, printer plan cuts inside the printer engine). Derived: contiguous pret run wPrinterSettings d497→E265 .. wPikachuEmotionModifier d49b→E269 (see those defines)
 
 ; Sign/BG event data

@@ -100,7 +100,8 @@
 %define MON_SPC                      0x2A
 %define PARTYMON_STRUCT_LENGTH       0x2C   ; 44
 
-%define STARTER_PIKACHU              84   ; = PIKACHU internal index ($54); pikachu_status
+%define STARTER                      84   ; = PIKACHU internal index ($54); pikachu_status
+%define STARTER_PIKACHU              STARTER ; backwards-compatibility alias
 %define MAGIKARP                     0x85   ; internal index (constants/pokemon_constants.asm); ItemUseOldRod's fixed catch
 
 ; --- Moves table record (data/moves/moves.asm; gen_moves.py) ---

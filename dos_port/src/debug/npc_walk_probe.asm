@@ -25,8 +25,8 @@
 ; WHAT IS REAL. TryWalking is called with the exact input set UpdateNPCSprite
 ; builds (movement.asm:365-403): EBX = GetTileSpriteStandsOn(slot) plus the
 ; direction delta, CL = [ebp+EBX], BL = direction bit, CH = facing, DH/DL =
-; step. Everything below TryWalking — Func_5337, CanWalkOntoTile,
-; IsTilePassable, DetectCollisionBetweenSprites, both bound tests, Func_5349 —
+; step. Everything below TryWalking — SetSpriteDirectionAndStepVectors, CanWalkOntoTile,
+; IsTilePassable, DetectCollisionBetweenSprites, both bound tests, AdvanceSpriteMapPosition —
 ; is production code. Only the random direction CHOICE is bypassed.
 ;
 ; PLACEMENT GEOMETRY. InitializeSpriteScreenPosition gives
@@ -359,7 +359,7 @@ ProbeTileForDir:
     ret
 
 ; ---------------------------------------------------------------------------
-; ProbeSetStepVectors — the three stores Func_5337 makes for probe_dir, so the
+; ProbeSetStepVectors — the three stores SetSpriteDirectionAndStepVectors makes for probe_dir, so the
 ; pre-pass computes the same adjusted cells the subject will (it reads
 ; YSTEPVECTOR/XSTEPVECTOR).
 ; ---------------------------------------------------------------------------

@@ -11,7 +11,7 @@
 ;
 ; Consumers extern PokedexEntryPointers rather than %including the asset:
 ;   * src/engine/menus/pokedex.asm  — the DATA page walks it for the current mon.
-;   * src/engine/menus/link_menu.asm (PetitCup).
+;   * src/engine/menus/link_menu.asm (CheckPetitCupRules).
 ;
 ; Embedded data goes in .data per the linker rule in docs/assembly.md (.rodata
 ; has no output-section rule of its own; link.ld folds it into .data, but .data
@@ -23,7 +23,7 @@ bits 32
 
 %include "gb_constants.inc"
 
-global PokedexEntryPointers          ; link_menu.asm (PetitCup) externs it
+global PokedexEntryPointers          ; link_menu.asm (CheckPetitCupRules) externs it
 
 section .data
 align 4

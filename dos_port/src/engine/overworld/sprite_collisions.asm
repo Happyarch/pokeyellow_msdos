@@ -15,15 +15,15 @@
 ; is why the four externs below cross back and forth between the two files.
 ;
 ; NOTE ON ORDER: the port had SetSpriteCollisionValues BEFORE
-; DetectCollisionBetweenSprites; pret has it after (and after Func_4d0a). This
+; DetectCollisionBetweenSprites; pret has it after (and after StorePikachuCollisionDelta). This
 ; mirror is in pret order. The swap is inert — SetSpriteCollisionValues ends in
 ; `ret` on both arms, so nothing fell through into it.
 ;
-; It now holds ALL SIX, still in pret's order — Func_4d0a and
+; It now holds ALL SIX, still in pret's order — StorePikachuCollisionDelta and
 ; SpriteCollisionBitTable were de-inlined 2026-08-22 and DetectCollisionBetweenSprites
 ; is now a literal translation (HRAM temps as REAL [ebp+hX] bytes, HL->ESI cursor
 ; walk, big-endian SpriteCollisionBitTable pointer walk, literal
-; SetSpriteCollisionValues ld a,0 quirk). Func_4d0a reads hCollidingSpriteTempX/Y
+; SetSpriteCollisionValues ld a,0 quirk). StorePikachuCollisionDelta reads hCollidingSpriteTempX/Y
 ; directly — no DEVIATION.
 ;
 ; Register map: A=AL, B=BH, C=BL (BC=BX), D=DH, E=DL (DE=EDX), HL=ESI, EBP=GB base.
@@ -35,7 +35,7 @@ bits 32
 %include "gb_memmap.inc"
 
 global _UpdateSprites
-global Func_4d0a
+global StorePikachuCollisionDelta
 global SpriteCollisionBitTable
 global UpdateNonPlayerSprite
 global DetectCollisionBetweenSprites
@@ -316,14 +316,14 @@ DetectCollisionBetweenSprites:
 
 .collision:
     ; --- Pikachu special case: i==player (slot 0) AND j==pikachu (slot 15) ---
-    ; pret reaches this at its `ldh a,[hCollidingSpriteOffset] / cp $f / call Func_4d0a`.
+    ; pret reaches this at its `ldh a,[hCollidingSpriteOffset] / cp $f / call StorePikachuCollisionDelta`.
     cmp   esi, wSpriteStateData1
     jne   .standard_col
     mov   byte [ebp + wPikachuCollisionUnusedDelta], 0
     cmp   dl, 15
     jne   .standard_col
-    ; Func_4d0a now reads hCollidingSpriteTempX/YValue directly (literal HRAM)
-    call  Func_4d0a
+    ; StorePikachuCollisionDelta now reads hCollidingSpriteTempX/YValue directly (literal HRAM)
+    call  StorePikachuCollisionDelta
     jmp   .update_bitmap
 
 .standard_col:
@@ -371,15 +371,15 @@ DetectCollisionBetweenSprites:
     ret
 
 ; ---------------------------------------------------------------------------
-; Func_4d0a — literal translation.
-; Pret ref: engine/overworld/sprite_collisions.asm:Func_4d0a (:341-359).
+; StorePikachuCollisionDelta — literal translation.
+; Pret ref: engine/overworld/sprite_collisions.asm:StorePikachuCollisionDelta (:341-359).
 ;
 ; Restored to pret's operand sources: reads hCollidingSpriteTempXValue/
 ; hCollidingSpriteTempYValue directly and walks HL via ESI inc l steps.
 ; Previous DEVIATION (thresholds in registers, missing inc l) retired —
 ; literal HRAM reads make it unnecessary.
 ; ---------------------------------------------------------------------------
-Func_4d0a:
+StorePikachuCollisionDelta:
     push  esi                  ; preserve HL cursor (pret inc l steps are local)
     mov   al, [ebp + hCollidingSpriteTempXValue] ; ldh a,[hCollidingSpriteTempXValue]
     mov   bl, al

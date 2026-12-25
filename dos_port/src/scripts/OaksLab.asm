@@ -1418,7 +1418,7 @@ OaksLabRivalTakesText5:
 %assign event_byte -1
 %assign event_byte_a -1
 OaksLabPlayerReceivedMonText:
-    mov al, STARTER_PIKACHU
+    mov al, STARTER
     mov [ebp + wPlayerStarter], al
     mov [ebp + wNamedObjectIndex], al
     call GetMonName
@@ -1432,7 +1432,7 @@ OaksLabPlayerReceivedMonText:
     mov [ebp + wMonDataLocation], al
     mov al, 5
     mov [ebp + wCurEnemyLevel], al
-    mov al, STARTER_PIKACHU
+    mov al, STARTER
     mov [ebp + wPokedexNum], al
     mov [ebp + wCurPartySpecies], al
     call AddPartyMon

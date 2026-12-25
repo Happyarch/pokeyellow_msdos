@@ -94,7 +94,8 @@ def main():
         "wd474": "wCinnabarGymQuizWrongAnswer",
         "wc6ea": "wPrinterDataHeader",
         "wcae2": "wPrinterMargins",
-        "wUnknownSerialCounter": "wUnknownSerialCounter_cc47",
+        "wUnknownSerialCounter": "wLinkTimeoutFrames",
+        "wUnknownSerialCounter_cc47": "wLinkTimeoutFrames",
         "wUnknownSerialCounter2": "wLinkByteTimeout",
         "wd431": "wPikachuSpriteStateYPixelOffset",
         "wd432": "wPikachuSpriteStateXPixelOffset",
@@ -103,7 +104,8 @@ def main():
         "wd451": "wCurPikaMovementUnusedByte",
         "wd472": "wPlayerState",
         "wd479": "wReachedMaxInGameTime",
-        "wUnknownSerialFlag_d499": "wUnknownSerialFlag_d498",
+        "wUnknownSerialFlag_d499": "wChosenColosseum2Cup",
+        "wUnknownSerialFlag_d498": "wChosenColosseum2Cup",
         "wdef4": "wBattleObjPalID",
     }
     for old_name, new_name in ALIASES.items():

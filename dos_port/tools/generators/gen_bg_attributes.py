@@ -16,7 +16,7 @@ Each payload is a 32-byte-per-row window of the 32x32 BG map, matching the port'
 ``GB_TILEMAP0`` / ``GB_TILEMAP1`` layout byte for byte. The standard
 ``db $23 / dw $000d`` prologue makes ``base+3+de == base+16``, so both transfers
 read the same bytes; only ``BGMapAttributes_TitleScreen`` and
-``BGMapAttributes_Unknown13`` carry a distinct vBGMap1 payload.
+``BGMapAttributes_ShakeEnemyHUD`` carry a distinct vBGMap1 payload.
 
 Measured invariant, asserted below: bits 3-7 of every attribute byte are zero
 across all 13 tables -- no VRAM-bank bit, no X/Y flip, no BG-priority. The port
@@ -35,9 +35,9 @@ OUT = TOOLS.parent / "assets" / "bg_map_attributes.inc"
 # pret engine/gfx/bg_map_attributes.asm:BGMapAttributesPointers, in order. The
 # port keeps pret's label names; this is the dispatch order, not a new ordering.
 POINTER_ORDER = [
-    "Unknown1", "Unknown2", "GameFreakIntro", "TrainerCard", "PartyMenu",
+    "PikachusBeachTitle", "PikachusPortrait", "GameFreakIntro", "TrainerCard", "PartyMenu",
     "NidorinoIntro", "TitleScreen", "Slots", "Pokedex", "StatusScreen",
-    "Battle", "WholeScreen", "Unknown13",
+    "Battle", "WholeScreen", "ShakeEnemyHUD",
 ]
 
 
@@ -49,7 +49,7 @@ def parse(path: Path) -> dict[str, list[int]]:
         line = raw.strip()
         if not line or line.startswith(";"):
             continue
-        m = re.match(r"^(BGMapAttributes_\w+):$", line)
+        m = re.match(r"^(BGMapAttributes_\w+)::?$", line)
         if m:
             cur = m.group(1)
             tables[cur] = []

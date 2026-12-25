@@ -48,7 +48,7 @@ extern CopyData                    ; home/copy.asm
 %define PERSIAN 0x90        ; internal index (113 was wrong — that's KAKUNA; see data/pokemon/dex_order.asm)
 %define JIGGLYPUFF 0x64
 %define CLEFAIRY 0x04       ; pret constants/pokemon_constants.asm ($04) — DEBUG_TRADE_GOLDEN's give-species
-%define STARTER_PIKACHU 0x54
+%define STARTER 0x54
 %define CHARIZARD 0xB4      ; internal index (dex_order.asm line - 2)
 %define LAPRAS 0x13
 
@@ -237,7 +237,7 @@ PrepareNewGameDebug:
     ; Rival chose Jolteon
     mov byte [ebp + wRivalStarter], RIVAL_STARTER_JOLTEON
     mov byte [ebp + wRivalStarter + 1], NUM_POKEMON
-    mov byte [ebp + wRivalStarter + 2], STARTER_PIKACHU
+    mov byte [ebp + wRivalStarter + 2], STARTER
 
     ; Give max money (default, overridden below for scenarios that assert specific money)
     mov byte [ebp + wPlayerMoney], 0x99
@@ -266,7 +266,7 @@ PrepareNewGameDebug:
 %endif
 %ifdef DEBUG_PRIZE_CORNER
     ; prize_corner golden: 250 coins, Coin Case x1 in bag, and a 1-mon party
-    ; (STARTER_PIKACHU L15, move slot 3 SURF-poked) that is byte-identical to
+    ; (STARTER L15, move slot 3 SURF-poked) that is byte-identical to
     ; the lua seed (prize_corner.lua: party = {{species = 84, level = 15,
     ; pokes = {[3] = SURF}}}, bag = {{COIN_CASE, 1}}). The lua seeds against
     ; FRESH (zeroed) WRAM, so every byte past the live data must be zeroed
@@ -294,7 +294,7 @@ PrepareNewGameDebug:
     mov ecx, wPartyMonNicksEnd - wPartyCount
     rep stosb
     mov byte [ebp + wMonDataLocation], 0x10 ; marker: skip AskName (no input)
-    mov byte [ebp + wCurPartySpecies], STARTER_PIKACHU
+    mov byte [ebp + wCurPartySpecies], STARTER
     mov byte [ebp + wCurEnemyLevel], 15
     call AddPartyMon
     ; Species-default nickname, as the declined-naming outcome would leave it.
@@ -462,7 +462,7 @@ DebugNewGameParty:
 %else
     db JIGGLYPUFF, 15
 %endif
-    db STARTER_PIKACHU, 5
+    db STARTER, 5
     db CHARIZARD, 50
     db LAPRAS, 34
     db 0xFF ; end (-1)

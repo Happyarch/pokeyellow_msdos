@@ -364,8 +364,8 @@ OakSpeech:
     call GBFadeOutToWhite
     call ClearScreen
     ; Pikachu (the Yellow starter, flipped) sliding in
-    mov byte [ebp + wCurSpecies], STARTER_PIKACHU
-    mov byte [ebp + wCurPartySpecies], STARTER_PIKACHU
+    mov byte [ebp + wCurSpecies], STARTER
+    mov byte [ebp + wCurPartySpecies], STARTER
     call GetMonHeader
     mov esi, OAK_FLIP_SPRITE_DEST           ; hlcoord 6,4 (projected)
     call LoadFlippedFrontSpriteByMonIndex
